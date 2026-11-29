@@ -5,17 +5,24 @@ use sepa_types::creditor::Creditor;
 use sepa_types::creditor_id::CreditorID;
 use sepa_types::iban::IBAN;
 use sepa_types::mandate::Mandate;
+use sepa_types::message_id::MessageID as DomainMessageID;
 use sepa_types::transaction::Transaction;
+use sepa_types::validatable::Validatable;
 use xsd_parser_types::quick_xml::{SerializeSync, Writer};
 
-use crate::api::validation::{
-    is_valid_creditor_id, is_valid_creditor_name, is_valid_iban, is_valid_message_id,
-    is_valid_purpose,
-};
 use crate::schemas::pain_008_001_11::*;
 
 pub struct MessageID {
     pub value: String,
+}
+
+impl Validatable for MessageID {
+    fn is_valid(&self) -> bool {
+        DomainMessageID {
+            value: self.value.clone(),
+        }
+        .is_valid()
+    }
 }
 
 fn _format_date(date: NaiveDate) -> String {
@@ -238,22 +245,22 @@ pub fn generate_sepa_document(
     creditor: Creditor,
     transactions: Vec<Transaction>,
 ) -> Result<String, Error> {
-    if !is_valid_message_id(&message_id.value) {
+    if !message_id.is_valid() {
         return Err(Error::new(
             ErrorKind::InvalidInput,
             "Invalid SEPA message ID",
         ));
     }
-    if !is_valid_creditor_name(&creditor.name.value) {
+    if !creditor.name.is_valid() {
         return Err(Error::new(
             ErrorKind::InvalidInput,
             "Invalid SEPA creditor name",
         ));
     }
-    if !is_valid_iban(&creditor.iban.value) {
+    if !creditor.iban.is_valid() {
         return Err(Error::new(ErrorKind::InvalidInput, "Invalid SEPA IBAN"));
     }
-    if !is_valid_creditor_id(&creditor.id.value) {
+    if !creditor.id.is_valid() {
         return Err(Error::new(
             ErrorKind::InvalidInput,
             "Invalid SEPA creditor ID",
@@ -261,7 +268,7 @@ pub fn generate_sepa_document(
     }
     if transactions
         .iter()
-        .any(|transaction| !is_valid_purpose(&transaction.purpose.value))
+        .any(|transaction| !transaction.purpose.is_valid())
     {
         return Err(Error::new(
             ErrorKind::InvalidInput,
