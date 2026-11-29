@@ -23,5 +23,4 @@ sepa_types = { path = "../../sepa_types" }
 chrono = { workspace = true }
 flexi_logger = { workspace = true }
 flutter_rust_bridge = { workspace = true }
-regex = { workspace = true }
 xsd-parser-types = { workspace = true }
