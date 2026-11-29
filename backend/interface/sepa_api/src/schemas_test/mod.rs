@@ -38,13 +38,13 @@ mod test {
 
         let creditor = Creditor {
             id: CreditorID {
-                value: String::from("DE98ZZZ09999999999"),
+                value: String::from("DE74ZZZ09999999999"),
             },
             name: Name {
                 value: String::from("Gary Gathering"),
             },
             iban: IBAN {
-                value: String::from("DE07123412341234123412"),
+                value: String::from("DE89370400440532013000"),
             },
         };
 
@@ -72,8 +72,20 @@ mod test {
             },
         }];
 
+        assert!(
+            generate_sepa_document(
+                MessageID {
+                    value: String::new(),
+                },
+                collection_date,
+                creditor.clone(),
+                vec![],
+            )
+            .is_err()
+        );
+
         let xml_content =
-            generate_sepa_document(message_id, collection_date, creditor, transactions);
+            generate_sepa_document(message_id, collection_date, creditor, transactions).unwrap();
 
         info!("{}", xml_content);
 

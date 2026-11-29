@@ -1,5 +1,6 @@
 pub mod generation;
 pub mod init;
+pub mod validation;
 
 use chrono::NaiveDateTime;
 use flutter_rust_bridge::frb;

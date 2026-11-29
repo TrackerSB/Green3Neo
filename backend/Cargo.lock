@@ -3317,6 +3317,7 @@ dependencies = [
  "flutter_rust_bridge",
  "flutter_rust_bridge_codegen",
  "log",
+ "regex",
  "sepa_types",
  "speculoos",
  "xsd-parser-types",

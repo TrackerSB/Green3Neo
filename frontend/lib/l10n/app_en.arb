@@ -86,6 +86,10 @@
     "@messageId": {},
     "invalidMessageId": "Invalid Message ID",
     "@invalidMessageId": {},
+    "validationUnavailable": "Could not validate this value. Please try again.",
+    "@validationUnavailable": {},
+    "sepaGenerationFailed": "Could not generate the SEPA file. Please check the entered data and try again.",
+    "@sepaGenerationFailed": {},
     "settings": "Settings",
     "@settings": {}
 }
