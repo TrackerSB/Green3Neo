@@ -1,6 +1,10 @@
 import 'package:get_it/get_it.dart';
 import 'package:green3neo/features/loaded_profile.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
+import 'package:logging/logging.dart';
+
+// FIXME Determine DART file name automatically
+final _logger = Logger("feature_registration");
 
 abstract mixin class FeatureRegistration {
   static final Set<Feature> _registeredFeatures = {};
@@ -20,19 +24,17 @@ abstract mixin class FeatureRegistration {
         // FIXME Verify whether system feature is enabled
         registerUnconditionally();
         _registeredFeatures.add(feature);
+      } else if (getIt.isRegistered<LoadedProfile>()) {
+        final LoadedProfile profile = await getIt.getAsync<LoadedProfile>();
+        if (profile.features.contains(feature)) {
+          registerUnconditionally();
+          _registeredFeatures.add(feature);
+        }
       } else {
-        // FIXME Do not wait indefinitely
-        Future.doWhile(() {
-          final bool profileAvailable = getIt.isRegistered<LoadedProfile>();
-          return !profileAvailable;
-        });
-
-        await getIt.getAsync<LoadedProfile>().then((LoadedProfile profile) {
-          if (profile.features.contains(feature)) {
-            registerUnconditionally();
-            _registeredFeatures.add(feature);
-          }
-        });
+        _logger.warning(
+          "Could not register non-system feature ${feature.name} since "
+          "the profile feature is not available",
+        );
       }
     });
   }
