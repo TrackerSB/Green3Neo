@@ -6,16 +6,17 @@ class FeatureCatalog {
   Future<void> registerEnabledFeatures() async {
     final registrations = GetIt.instance.getAll<FeatureRegistration>().toList();
 
-    // Profile-dependent features need LoadedProfile registered first.
-    registrations.sort((a, b) {
-      final aIsProfile = a.associatedFeature() == Feature.profiles;
-      final bIsProfile = b.associatedFeature() == Feature.profiles;
-      if (aIsProfile == bIsProfile) {
-        return 0;
-      }
-      return aIsProfile ? -1 : 1;
-    });
+    // Profile-dependent features need LoadedProfile registered first
+    final registeredProfileFeatureIndex = registrations.indexWhere(
+      (FeatureRegistration element) =>
+          element.associatedFeature() == Feature.profiles,
+    );
 
+    if (registeredProfileFeatureIndex > -1) {
+      await registrations.elementAt(registeredProfileFeatureIndex).register();
+    }
+
+    // Register the remaining features
     for (final registration in registrations) {
       await registration.register();
     }
