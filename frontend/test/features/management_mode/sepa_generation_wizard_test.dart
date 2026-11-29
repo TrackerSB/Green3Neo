@@ -10,7 +10,6 @@ import 'package:green3neo/interface/backend_api/frb_generated.dart'
     as backend_api;
 import 'package:green3neo/interface/database_api/api/models.dart';
 import 'package:green3neo/interface/sepa_api/api.dart';
-import 'package:green3neo/interface/sepa_api/api/generation.dart';
 import 'package:green3neo/interface/sepa_api/frb_generated.dart' as sepa_api;
 import 'package:green3neo/l10n/app_localizations.dart';
 import 'package:green3neo/localizer.dart';

@@ -5,25 +5,12 @@ use sepa_types::creditor::Creditor;
 use sepa_types::creditor_id::CreditorID;
 use sepa_types::iban::IBAN;
 use sepa_types::mandate::Mandate;
-use sepa_types::message_id::MessageID as DomainMessageID;
+use sepa_types::message_id::MessageID;
 use sepa_types::transaction::Transaction;
 use sepa_types::validatable::Validatable;
 use xsd_parser_types::quick_xml::{SerializeSync, Writer};
 
 use crate::schemas::pain_008_001_11::*;
-
-pub struct MessageID {
-    pub value: String,
-}
-
-impl Validatable for MessageID {
-    fn is_valid(&self) -> bool {
-        DomainMessageID {
-            value: self.value.clone(),
-        }
-        .is_valid()
-    }
-}
 
 fn _format_date(date: NaiveDate) -> String {
     date.format("%Y-%m-%d").to_string()

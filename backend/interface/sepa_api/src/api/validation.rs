@@ -1,6 +1,6 @@
-use crate::api::generation::MessageID;
 use sepa_types::{
-    creditor_id::CreditorID, iban::IBAN, name::Name, purpose::Purpose, validatable::Validatable,
+    creditor_id::CreditorID, iban::IBAN, message_id::MessageID, name::Name, purpose::Purpose,
+    validatable::Validatable,
 };
 
 pub fn is_valid_message_id(value: &str) -> bool {

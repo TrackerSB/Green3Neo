@@ -9,11 +9,12 @@ mod test {
     use sepa_types::iban::IBAN;
     use sepa_types::mandate::Mandate;
     use sepa_types::mandate_id::MandateID;
+    use sepa_types::message_id::MessageID;
     use sepa_types::name::Name;
     use sepa_types::purpose::Purpose;
     use sepa_types::transaction::Transaction;
 
-    use crate::api::generation::{MessageID, generate_sepa_document};
+    use crate::api::generation::generate_sepa_document;
 
     fn valid_inputs() -> (MessageID, NaiveDateTime, Creditor, Vec<Transaction>) {
         let message_id = MessageID {

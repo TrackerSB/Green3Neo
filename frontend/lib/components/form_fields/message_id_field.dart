@@ -1,5 +1,5 @@
 import 'package:green3neo/components/form_fields/async_validated_text_field.dart';
-import 'package:green3neo/interface/sepa_api/api/generation.dart';
+import 'package:green3neo/interface/sepa_api/api.dart';
 import 'package:green3neo/interface/sepa_api/api/validation.dart';
 import 'package:green3neo/localizer.dart';
 import 'package:material_ui/material_ui.dart';
