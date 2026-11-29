@@ -31,6 +31,15 @@ class CurrencyField extends StatelessWidget {
           maintainCursorPosition: true,
         ),
       ],
+      validator: (value) {
+        final amount = value == null || value.isEmpty
+            ? null
+            : NumberFormat.decimalPattern(locale).tryParse(value);
+        if (amount == null || amount <= 0) {
+          return Localizer.instance.text((l) => l.invalidAmount(unit: "€"));
+        }
+        return null;
+      },
       valueTransformer: (String? value) {
         if (value == null || value.isEmpty) {
           return null;
