@@ -1,55 +1,51 @@
-import 'package:currency_widget/currency_widget.dart';
+import 'package:currency_text_input_formatter/currency_text_input_formatter.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
-// import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:green3neo/localizer.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-// FIXME Maybe extend from FormBuilderFieldDecoration<String>?
-class CurrencyField extends FormBuilderField<String> {
-  CurrencyField({super.key})
-      : super(
-          name: "currency",
-          valueTransformer: (String? value) =>
-              (value == null) ? null : double.tryParse(value),
-          // keyboardType: TextInputType.numberWithOptions(decimal: true),
-          // validator: FormBuilderValidators.compose([
-          //   FormBuilderValidators.required(
-          //       errorText:
-          //           Localizer.instance.text((l) => l.invalidAmount(unit: "€"))),
-          //   FormBuilderValidators.float(
-          //       errorText:
-          //           Localizer.instance.text((l) => l.invalidAmount(unit: "€"))),
-          //   FormBuilderValidators.positiveNumber(
-          //       errorText:
-          //           Localizer.instance.text((l) => l.invalidAmount(unit: "€"))),
-          //   FormBuilderValidators.min(
-          //     0,
-          //     inclusive: false,
-          //     errorText:
-          //         Localizer.instance.text((l) => l.invalidAmount(unit: "€")),
-          //   ),
-          // ]),
-          builder: (FormFieldState<String> field) {
-            // FIXME Adapt language
-            final controller = CurrencyController(lang: "de");
+class CurrencyField extends StatelessWidget {
+  final String name = "currency";
 
-            controller.mount.addListener(
-              () {
-                field.didChange(controller.mount.value?.toString());
-              },
-            );
+  const CurrencyField({super.key});
 
-            return InputDecorator(
-              decoration: InputDecoration(
-                labelText: Localizer.instance.text((l) => l.amount(unit: "€")),
-                errorText: field.errorText,
-                border: InputBorder.none,
-              ),
-              child: CurrencyTextField(
-                currencyCode: "eur",
-                currencyController: controller,
-              ),
-            );
-          },
-        );
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context).toString();
+
+    return FormBuilderTextField(
+      name: name,
+      decoration: InputDecoration(
+        labelText: Localizer.instance.text((l) => l.amount(unit: "€")),
+        prefixText: "€",
+        suffixText: "EUR",
+      ),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [
+        CurrencyTextInputFormatter.currency(
+          locale: locale,
+          name: "EUR",
+          symbol: "",
+          decimalDigits: 2,
+          enableNegative: false,
+          maintainCursorPosition: true,
+        ),
+      ],
+      validator: (value) {
+        final amount = value == null || value.isEmpty
+            ? null
+            : NumberFormat.decimalPattern(locale).tryParse(value);
+        if (amount == null || amount <= 0) {
+          return Localizer.instance.text((l) => l.invalidAmount(unit: "€"));
+        }
+        return null;
+      },
+      valueTransformer: (String? value) {
+        if (value == null || value.isEmpty) {
+          return null;
+        }
+        return NumberFormat.decimalPattern(locale).parse(value).toDouble();
+      },
+    );
+  }
 }

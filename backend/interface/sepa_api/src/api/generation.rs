@@ -1,19 +1,16 @@
-use std::io::Cursor;
+use std::io::{Cursor, Error, ErrorKind};
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, TimeZone, Utc};
 use sepa_types::creditor::Creditor;
 use sepa_types::creditor_id::CreditorID;
 use sepa_types::iban::IBAN;
 use sepa_types::mandate::Mandate;
+use sepa_types::message_id::MessageID;
 use sepa_types::transaction::Transaction;
+use sepa_types::validatable::Validatable;
 use xsd_parser_types::quick_xml::{SerializeSync, Writer};
 
 use crate::schemas::pain_008_001_11::*;
-
-// FIXME Check restrictions on message ID
-pub struct MessageID {
-    pub value: String,
-}
 
 fn _format_date(date: NaiveDate) -> String {
     date.format("%Y-%m-%d").to_string()
@@ -234,7 +231,38 @@ pub fn generate_sepa_document(
     collection_date_utc: NaiveDateTime, // FIXME Should be NaiveDate
     creditor: Creditor,
     transactions: Vec<Transaction>,
-) -> String {
+) -> Result<String, Error> {
+    if !message_id.is_valid() {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "Invalid SEPA message ID",
+        ));
+    }
+    if !creditor.name.is_valid() {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "Invalid SEPA creditor name",
+        ));
+    }
+    if !creditor.iban.is_valid() {
+        return Err(Error::new(ErrorKind::InvalidInput, "Invalid SEPA IBAN"));
+    }
+    if !creditor.id.is_valid() {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "Invalid SEPA creditor ID",
+        ));
+    }
+    if transactions
+        .iter()
+        .any(|transaction| !transaction.purpose.is_valid())
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "Invalid SEPA payment purpose",
+        ));
+    }
+
     let document = generate_sepa_document_type(
         message_id,
         collection_date_utc.date(),
@@ -244,7 +272,10 @@ pub fn generate_sepa_document(
 
     let output_storage = Cursor::new(Vec::<u8>::new());
     let mut writer = Writer::new_with_indent(output_storage, b' ', 4);
-    document.serialize("document", &mut writer).unwrap();
+    document
+        .serialize("document", &mut writer)
+        .map_err(|error| Error::other(error.to_string()))?;
 
-    String::from_utf8(writer.into_inner().into_inner()).unwrap() // FIXME Handle error
+    String::from_utf8(writer.into_inner().into_inner())
+        .map_err(|error| Error::other(error.to_string()))
 }

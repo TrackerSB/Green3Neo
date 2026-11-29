@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get_it/get_it.dart';
+import 'package:green3neo/components/form_fields/async_validation_scope.dart';
 import 'package:green3neo/components/form_fields/creditor_iban_field.dart';
 import 'package:green3neo/components/form_fields/creditor_id_field.dart';
 import 'package:green3neo/components/form_fields/creditor_name_field.dart';
@@ -80,12 +81,14 @@ Uint8List _convertContentToBytes(String content) {
 }
 
 class SepaGenerationWizard extends StatelessWidget {
-  final _formKey = GlobalKey<FormBuilderState>();
   final List<Member> member;
+  final _formKey = GlobalKey<FormBuilderState>();
+  final _validationScopeKey = GlobalKey<AsyncValidationScopeState>();
 
   SepaGenerationWizard._create({required this.member});
 
   Future<bool> _onOkButtonPressed(
+    BuildContext context,
     MessageIdField messageIdField,
     CreditorNameField creditorNameField,
     CreditorIbanField creditorIbanField,
@@ -94,6 +97,13 @@ class SepaGenerationWizard extends StatelessWidget {
     PurposeField purposeField,
   ) async {
     final FormBuilderState formState = _formKey.currentState!;
+
+    final validationSucceeded =
+        await (_validationScopeKey.currentState?.validateAll() ??
+            Future.value(false));
+    if (!validationSucceeded) {
+      return false;
+    }
 
     if (!formState.saveAndValidate()) {
       return false;
@@ -150,7 +160,23 @@ class SepaGenerationWizard extends StatelessWidget {
       purpose,
     );
 
-    final Uint8List encodedContent = _convertContentToBytes(await sepaContent);
+    late final Uint8List encodedContent;
+    try {
+      encodedContent = _convertContentToBytes(await sepaContent);
+    } catch (error, stackTrace) {
+      _logger.severe("Failed to generate SEPA document", error, stackTrace);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              Localizer.instance.text((l) => l.sepaGenerationFailed),
+            ),
+          ),
+        );
+      }
+      return false;
+    }
+
     final Future<Uri?> outputPathFuture = _saveOutputToPath(encodedContent);
 
     return outputPathFuture.then((Uri? outputPath) async {
@@ -187,7 +213,10 @@ class SepaGenerationWizard extends StatelessWidget {
 
     final getIt = GetIt.instance;
     getIt.getAsync<LoadedProfile>().then((LoadedProfile profile) {
-      final FormBuilderState formState = _formKey.currentState!;
+      final FormBuilderState? formState = _formKey.currentState;
+      if (formState == null) {
+        return;
+      }
       formState.fields[creditorNameField.name]?.didChange(
         profile.creditor?.name.value,
       );
@@ -202,23 +231,26 @@ class SepaGenerationWizard extends StatelessWidget {
     return Scaffold(
       body: Column(
         children: [
-          FormBuilder(
-            key: _formKey,
-            autovalidateMode: AutovalidateMode.onUnfocus,
-            child: Column(
-              children: [
-                Text(
-                  Localizer.instance.text(
-                    (l) => l.numMembersSelected(numSelected: member.length),
+          AsyncValidationScope(
+            key: _validationScopeKey,
+            child: FormBuilder(
+              key: _formKey,
+              autovalidateMode: AutovalidateMode.onUnfocus,
+              child: Column(
+                children: [
+                  Text(
+                    Localizer.instance.text(
+                      (l) => l.numMembersSelected(numSelected: member.length),
+                    ),
                   ),
-                ),
-                messageIdField,
-                creditorNameField,
-                creditorIbanField,
-                creditorIdField,
-                purposeField,
-                currencyField,
-              ],
+                  messageIdField,
+                  creditorNameField,
+                  creditorIbanField,
+                  creditorIdField,
+                  purposeField,
+                  currencyField,
+                ],
+              ),
             ),
           ),
           Row(
@@ -226,6 +258,7 @@ class SepaGenerationWizard extends StatelessWidget {
               ElevatedButton(
                 onPressed: () =>
                     _onOkButtonPressed(
+                      context,
                       messageIdField,
                       creditorNameField,
                       creditorIbanField,

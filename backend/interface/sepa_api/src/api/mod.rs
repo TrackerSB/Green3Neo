@@ -1,5 +1,6 @@
 pub mod generation;
 pub mod init;
+pub mod validation;
 
 use chrono::NaiveDateTime;
 use flutter_rust_bridge::frb;
@@ -9,6 +10,7 @@ pub use sepa_types::debitor::Debitor;
 pub use sepa_types::iban::IBAN;
 pub use sepa_types::mandate::Mandate;
 pub use sepa_types::mandate_id::MandateID;
+pub use sepa_types::message_id::MessageID;
 pub use sepa_types::name::Name;
 pub use sepa_types::purpose::Purpose;
 pub use sepa_types::transaction::Transaction;
@@ -45,6 +47,11 @@ struct _Mandate {
 
 #[frb(mirror(MandateID))]
 struct _MandateID {
+    pub value: String,
+}
+
+#[frb(mirror(MessageID))]
+struct _MessageID {
     pub value: String,
 }
 
