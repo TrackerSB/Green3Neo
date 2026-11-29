@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:get_it/get_it.dart';
 import 'package:green3neo/features/feature_catalog.dart';
 import 'package:green3neo/features/feature_view.dart';
 import 'package:green3neo/features/management_mode/member_management_view.dart';
+import 'package:green3neo/injection.dart';
 import 'package:green3neo/interface/backend_api/api/logging.dart'
     as backend_logging;
 import 'package:green3neo/interface/backend_api/frb_generated.dart'
@@ -14,7 +14,6 @@ import 'package:green3neo/interface/backend_api/frb_generated.dart'
 import 'package:green3neo/interface/database_api/frb_generated.dart'
     as database_api;
 import 'package:green3neo/interface/sepa_api/frb_generated.dart' as sepa_api;
-import 'package:green3neo/injection.dart';
 import 'package:green3neo/l10n/app_localizations.dart';
 import 'package:green3neo/localizer.dart';
 import 'package:green3neo/main.reflectable.dart';
