@@ -2,6 +2,10 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+// EPC SDD Customer-to-PSP Implementation Guidelines 2025, section 1.4.
+const SEPA_BASIC_LATIN_CHARACTERS: &str =
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-?:().,'+ ";
+
 static IBAN_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\A[A-Z]{2}[0-9]{2}[A-Za-z0-9]{11,30}\z")
         .expect("IBAN validation regex must compile")
@@ -18,7 +22,15 @@ static MAX_140_TEXT_REGEX: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 fn is_valid_text(value: &str, regex: &Regex) -> bool {
-    !value.trim().is_empty() && regex.is_match(value)
+    !value.trim().is_empty()
+        && regex.is_match(value)
+        && value
+            .chars()
+            .all(|character| SEPA_BASIC_LATIN_CHARACTERS.contains(character))
+}
+
+fn has_valid_reference_slashes(value: &str) -> bool {
+    !value.starts_with('/') && !value.ends_with('/') && !value.contains("//")
 }
 
 fn has_valid_mod97_checksum(value: &str) -> bool {
@@ -40,7 +52,7 @@ fn has_valid_mod97_checksum(value: &str) -> bool {
 }
 
 pub fn is_valid_message_id(value: &str) -> bool {
-    is_valid_text(value, &MAX_35_TEXT_REGEX)
+    is_valid_text(value, &MAX_35_TEXT_REGEX) && has_valid_reference_slashes(value)
 }
 
 pub fn is_valid_creditor_name(value: &str) -> bool {
@@ -69,20 +81,28 @@ mod tests {
     #[test]
     fn message_id_must_be_nonblank_and_at_most_35_characters() {
         assert!(is_valid_message_id("invoice-2026-001"));
+        assert!(is_valid_message_id("A z0/-?:().,'+"));
         assert!(is_valid_message_id(&"x".repeat(35)));
         assert!(!is_valid_message_id(""));
         assert!(!is_valid_message_id("   "));
         assert!(!is_valid_message_id(&"x".repeat(36)));
+        assert!(!is_valid_message_id("invo&ce"));
+        assert!(!is_valid_message_id("demo_msg_id"));
+        assert!(!is_valid_message_id("r\u{e9}ference"));
+        assert!(!is_valid_message_id("/reference"));
+        assert!(!is_valid_message_id("reference/"));
+        assert!(!is_valid_message_id("ref//erence"));
     }
 
     #[test]
     fn creditor_name_must_be_nonblank_and_at_most_140_characters() {
         assert!(is_valid_creditor_name("Example Creditor"));
+        assert!(is_valid_creditor_name("ACME /-?:().,'+ 123"));
         assert!(is_valid_creditor_name(&"x".repeat(140)));
-        assert!(is_valid_creditor_name(&"é".repeat(140)));
         assert!(!is_valid_creditor_name(" \t "));
         assert!(!is_valid_creditor_name(&"x".repeat(141)));
-        assert!(!is_valid_creditor_name(&"é".repeat(141)));
+        assert!(!is_valid_creditor_name("Muller & Sons"));
+        assert!(!is_valid_creditor_name("M\u{fc}ller GmbH"));
     }
 
     #[test]
@@ -109,8 +129,11 @@ mod tests {
     #[test]
     fn purpose_must_be_nonblank_and_at_most_140_characters() {
         assert!(is_valid_purpose("Membership fee"));
+        assert!(is_valid_purpose("/Membership fee/"));
+        assert!(is_valid_purpose("Fee: March 2026 + VAT."));
         assert!(is_valid_purpose(&"x".repeat(140)));
         assert!(!is_valid_purpose("\n\t"));
         assert!(!is_valid_purpose(&"x".repeat(141)));
+        assert!(!is_valid_purpose("Lunch €12"));
     }
 }

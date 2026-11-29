@@ -28,7 +28,7 @@ mod test {
         setup_test();
 
         let message_id = MessageID {
-            value: String::from("demo_msg_id"),
+            value: String::from("demo-msg-id"),
         };
 
         let collection_date = NaiveDate::from_ymd_opt(2026, 3, 15)
