@@ -105,4 +105,73 @@ void main() {
     expect(validatedValues, [""]);
     expect(find.text("Invalid test field"), findsOneWidget);
   });
+
+  testWidgets("scope succeeds when every registered field is valid", (
+    tester,
+  ) async {
+    final scopeKey = GlobalKey<AsyncValidationScopeState>();
+    await tester.pumpWidget(_buildForm((_) async => true, scopeKey: scopeKey));
+
+    expect(await scopeKey.currentState!.validateAll(), isTrue);
+    await tester.pump();
+    expect(find.text("Invalid test field"), findsNothing);
+  });
+
+  testWidgets("scope returns false when no fields are registered", (
+    tester,
+  ) async {
+    final scopeKey = GlobalKey<AsyncValidationScopeState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AsyncValidationScope(
+          key: scopeKey,
+          child: const FormBuilder(child: SizedBox()),
+        ),
+      ),
+    );
+
+    expect(await scopeKey.currentState!.validateAll(), isFalse);
+  });
+
+  testWidgets("validation failures are reported as unavailable", (
+    tester,
+  ) async {
+    final scopeKey = GlobalKey<AsyncValidationScopeState>();
+    await tester.pumpWidget(
+      _buildForm(
+        (_) async => throw StateError("validation failed"),
+        scopeKey: scopeKey,
+      ),
+    );
+
+    expect(await scopeKey.currentState!.validateAll(), isFalse);
+    await tester.pump();
+    expect(find.text("No localization available"), findsOneWidget);
+  });
+
+  testWidgets("ignores a validation response after the field is disposed", (
+    tester,
+  ) async {
+    final scopeKey = GlobalKey<AsyncValidationScopeState>();
+    final response = Completer<bool>();
+    await tester.pumpWidget(
+      _buildForm((_) => response.future, scopeKey: scopeKey),
+    );
+
+    final validation = scopeKey.currentState!.validateAll();
+    await tester.pump();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AsyncValidationScope(
+          key: scopeKey,
+          child: const FormBuilder(child: SizedBox()),
+        ),
+      ),
+    );
+
+    response.complete(false);
+    expect(await validation, isFalse);
+    await tester.pump();
+    expect(find.text("Invalid test field"), findsNothing);
+  });
 }

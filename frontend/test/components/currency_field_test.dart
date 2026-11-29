@@ -19,6 +19,12 @@ void main() {
       ),
     );
 
+    expect(formKey.currentState!.saveAndValidate(), isFalse);
+    expect(
+      formKey.currentState!.getTransformedValue("currency", fromSaved: true),
+      isNull,
+    );
+
     await tester.enterText(find.byType(TextField), "123456");
     await tester.pump();
 
@@ -35,5 +41,13 @@ void main() {
     await tester.pump();
 
     expect(formKey.currentState!.saveAndValidate(), isFalse);
+
+    await tester.enterText(find.byType(TextField), "");
+    await tester.pump();
+    formKey.currentState!.save();
+    expect(
+      formKey.currentState!.getTransformedValue("currency", fromSaved: true),
+      isNull,
+    );
   });
 }

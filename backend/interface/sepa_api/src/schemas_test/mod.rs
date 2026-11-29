@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test {
     use backend_testing::testing;
-    use chrono::NaiveDate;
+    use chrono::{NaiveDate, NaiveDateTime};
     use log::info;
     use sepa_types::creditor::Creditor;
     use sepa_types::creditor_id::CreditorID;
@@ -15,27 +15,14 @@ mod test {
 
     use crate::api::generation::{MessageID, generate_sepa_document};
 
-    fn setup_test() {
-        testing::setup_test();
-    }
-
-    fn tear_down(expected_num_severe_messages: usize) {
-        testing::tear_down(expected_num_severe_messages);
-    }
-
-    #[test]
-    fn test_generate_sepa_xml() {
-        setup_test();
-
+    fn valid_inputs() -> (MessageID, NaiveDateTime, Creditor, Vec<Transaction>) {
         let message_id = MessageID {
             value: String::from("demo-msg-id"),
         };
-
         let collection_date = NaiveDate::from_ymd_opt(2026, 3, 15)
             .unwrap()
             .and_hms_opt(0, 0, 0)
-            .unwrap(); // FIXME Handle error
-
+            .unwrap();
         let creditor = Creditor {
             id: CreditorID {
                 value: String::from("DE74ZZZ09999999999"),
@@ -47,7 +34,6 @@ mod test {
                 value: String::from("DE89370400440532013000"),
             },
         };
-
         let transactions = vec![Transaction {
             debitor: Debitor {
                 name: Name {
@@ -63,7 +49,7 @@ mod test {
                     date_of_signature_utc: NaiveDate::from_ymd_opt(2024, 12, 12)
                         .unwrap()
                         .and_hms_opt(0, 0, 0)
-                        .unwrap(), // FIXME Handle error
+                        .unwrap(),
                 },
             },
             value: 42f64,
@@ -72,16 +58,36 @@ mod test {
             },
         }];
 
-        assert!(
-            generate_sepa_document(
-                MessageID {
-                    value: String::new(),
-                },
-                collection_date,
-                creditor.clone(),
-                vec![],
-            )
-            .is_err()
+        (message_id, collection_date, creditor, transactions)
+    }
+
+    fn setup_test() {
+        testing::setup_test();
+    }
+
+    fn tear_down(expected_num_severe_messages: usize) {
+        testing::tear_down(expected_num_severe_messages);
+    }
+
+    #[test]
+    fn test_generate_sepa_xml() {
+        setup_test();
+
+        let (message_id, collection_date, creditor, transactions) = valid_inputs();
+
+        let error = generate_sepa_document(
+            MessageID {
+                value: String::new(),
+            },
+            collection_date,
+            creditor.clone(),
+            vec![],
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.kind(),
+            std::io::ErrorKind::InvalidInput,
+            "expected invalid message ID to return InvalidInput"
         );
 
         let xml_content =
@@ -92,5 +98,44 @@ mod test {
         // FIXME Validate XML against XSD
 
         tear_down(0);
+    }
+
+    #[test]
+    fn test_generate_sepa_document_rejects_invalid_creditor_and_purpose() {
+        let (message_id, date, mut creditor, transactions) = valid_inputs();
+        creditor.name.value = String::from("Gary & Gathering");
+        assert_eq!(
+            generate_sepa_document(message_id, date, creditor, transactions)
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
+        );
+
+        let (message_id, date, mut creditor, transactions) = valid_inputs();
+        creditor.iban.value = String::from("DE08370400440532013000");
+        assert_eq!(
+            generate_sepa_document(message_id, date, creditor, transactions)
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
+        );
+
+        let (message_id, date, mut creditor, transactions) = valid_inputs();
+        creditor.id.value = String::from("DE98ZZZ09999999999");
+        assert_eq!(
+            generate_sepa_document(message_id, date, creditor, transactions)
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
+        );
+
+        let (message_id, date, creditor, mut transactions) = valid_inputs();
+        transactions[0].purpose.value = String::from("Lunch €12");
+        assert_eq!(
+            generate_sepa_document(message_id, date, creditor, transactions)
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
+        );
     }
 }
