@@ -63,9 +63,7 @@ Future<Uri?> _saveOutputToPath(Uint8List outputBytes) {
   return downloadDir.then(
     (String? dir) => FilePicker.saveFile(
       fileName: "sepaOutput.xml", // FIXME Determine meaningful file name
-      allowedExtensions: ["xml"],
       linuxOptions: LinuxOptions(lockParentWindow: true),
-      type: FileType.custom,
       bytes: outputBytes,
       initialDirectory: dir,
     ),
