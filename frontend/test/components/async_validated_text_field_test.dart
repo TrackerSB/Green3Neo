@@ -4,30 +4,41 @@ import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:green3neo/components/form_fields/async_validation_scope.dart';
 import 'package:green3neo/components/form_fields/async_validated_text_field.dart';
+import 'package:green3neo/l10n/app_localizations.dart';
+import 'package:green3neo/localizer.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _buildForm(
   Future<bool> Function(String) validator, {
   GlobalKey<AsyncValidationScopeState>? scopeKey,
+  Future<String> Function(String)? inputTransformer,
 }) {
   return MaterialApp(
-    home: Scaffold(
-      body: AsyncValidationScope(
-        key: scopeKey,
-        child: FormBuilder(
-          child: Column(
-            children: [
-              AsyncValidatedTextField(
-                name: "testField",
-                decoration: const InputDecoration(labelText: "Test"),
-                validator: validator,
-                invalidMessage: () => "Invalid test field",
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Builder(
+      builder: (context) {
+        Localizer.instance.init(context);
+        return Scaffold(
+          body: AsyncValidationScope(
+            key: scopeKey,
+            child: FormBuilder(
+              child: Column(
+                children: [
+                  AsyncValidatedTextField(
+                    name: "testField",
+                    decoration: const InputDecoration(labelText: "Test"),
+                    validator: validator,
+                    inputTransformer: inputTransformer,
+                    invalidMessage: () => "Invalid test field",
+                  ),
+                  const TextField(),
+                ],
               ),
-              const TextField(),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     ),
   );
 }
@@ -51,6 +62,126 @@ void main() {
 
     expect(validatedValues, ["bad value"]);
     expect(find.text("Invalid test field"), findsOneWidget);
+  });
+
+  testWidgets("reuses pending and successful input transformations", (
+    tester,
+  ) async {
+    final scopeKey = GlobalKey<AsyncValidationScopeState>();
+    final transformResponse = Completer<String>();
+    final transformedValues = <String>[];
+    var transformationCount = 0;
+    await tester.pumpWidget(
+      _buildForm(
+        (value) async {
+          transformedValues.add(value);
+          return true;
+        },
+        scopeKey: scopeKey,
+        inputTransformer: (value) {
+          transformationCount++;
+          return transformResponse.future;
+        },
+      ),
+    );
+
+    final input = find.byType(EditableText).first;
+    await tester.tap(input);
+    await tester.enterText(input, "same input");
+    await tester.pump();
+    expect(transformationCount, 1);
+
+    final pendingValidation = scopeKey.currentState!.validateAll();
+    await tester.pump();
+    expect(transformationCount, 1);
+
+    transformResponse.complete("same input");
+    expect(await pendingValidation, isTrue);
+    await tester.pumpAndSettle();
+
+    expect(await scopeKey.currentState!.validateAll(), isTrue);
+    expect(transformationCount, 1);
+    expect(transformedValues, ["same input", "same input"]);
+  });
+
+  testWidgets("reports transformation failures and retries on validation", (
+    tester,
+  ) async {
+    final scopeKey = GlobalKey<AsyncValidationScopeState>();
+    var transformationCount = 0;
+    var validationCount = 0;
+    await tester.pumpWidget(
+      _buildForm(
+        (_) async {
+          validationCount++;
+          return true;
+        },
+        scopeKey: scopeKey,
+        inputTransformer: (value) {
+          transformationCount++;
+          return Future.error(StateError("transformation failed"));
+        },
+      ),
+    );
+
+    await tester.enterText(find.byType(EditableText).first, "input");
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Could not validate this value. Please try again."),
+      findsOneWidget,
+    );
+    expect(transformationCount, 1);
+
+    expect(await scopeKey.currentState!.validateAll(), isFalse);
+    await tester.pumpAndSettle();
+    expect(transformationCount, 2);
+    expect(validationCount, 0);
+    expect(
+      find.text("Could not validate this value. Please try again."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets("ignores an outdated transformation failure", (tester) async {
+    final scopeKey = GlobalKey<AsyncValidationScopeState>();
+    final oldTransformResponse = Completer<String>();
+    final transformedValues = <String>[];
+    var transformationCount = 0;
+    await tester.pumpWidget(
+      _buildForm(
+        (value) async {
+          transformedValues.add(value);
+          return true;
+        },
+        scopeKey: scopeKey,
+        inputTransformer: (value) {
+          transformationCount++;
+          return value == "old input"
+              ? oldTransformResponse.future
+              : Future.value(value);
+        },
+      ),
+    );
+
+    final input = find.byType(EditableText).first;
+    await tester.tap(input);
+    await tester.enterText(input, "old input");
+    await tester.pump();
+    final oldValidation = scopeKey.currentState!.validateAll();
+    await tester.pump();
+
+    await tester.enterText(input, "new input");
+    await tester.pump();
+    oldTransformResponse.completeError(StateError("old transformation failed"));
+
+    expect(await oldValidation, isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text("Invalid test field"), findsNothing);
+    expect(transformationCount, 2);
+
+    expect(await scopeKey.currentState!.validateAll(), isTrue);
+    expect(transformedValues, ["new input"]);
+    expect(find.text("Invalid test field"), findsNothing);
   });
 
   testWidgets("ignores an outdated validation response", (tester) async {
@@ -146,7 +277,10 @@ void main() {
 
     expect(await scopeKey.currentState!.validateAll(), isFalse);
     await tester.pump();
-    expect(find.text("No localization available"), findsOneWidget);
+    expect(
+      find.text("Could not validate this value. Please try again."),
+      findsOneWidget,
+    );
   });
 
   testWidgets("ignores a validation response after the field is disposed", (

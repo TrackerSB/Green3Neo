@@ -93,9 +93,7 @@ class AsyncValidatedTextFieldState extends State<AsyncValidatedTextField> {
 
     late final String validationValue;
     try {
-      validationValue = widget.inputTransformer == null
-          ? value
-          : await _transformInput(value);
+      validationValue = await _transformInput(value);
     } catch (_) {
       if (_isCurrentValidation(
         formState,
@@ -187,19 +185,12 @@ class AsyncValidatedTextFieldState extends State<AsyncValidatedTextField> {
         Error.throwWithStackTrace(error, stackTrace);
       },
     );
-    if (mounted) {
-      setState(() {
-        _transformationState = _TransformationPending(
-          input: value,
-          future: future,
-        );
-      });
-    } else {
+    setState(() {
       _transformationState = _TransformationPending(
         input: value,
         future: future,
       );
-    }
+    });
     return future;
   }
 
