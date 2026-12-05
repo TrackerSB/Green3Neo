@@ -269,9 +269,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text("SEPA output: Cafe"), findsOneWidget);
-    expect(find.text("SEPA output: Cafe contribution"), findsOneWidget);
-    expect(find.text("SEPA output: cafE-message"), findsOneWidget);
+    expect(find.text("Transformed output: Cafe"), findsOneWidget);
+    expect(find.text("Transformed output: Cafe contribution"), findsOneWidget);
+    expect(find.text("Transformed output: cafE-message"), findsOneWidget);
 
     await tester.tap(find.byType(ElevatedButton).first);
     await tester.pumpAndSettle();
