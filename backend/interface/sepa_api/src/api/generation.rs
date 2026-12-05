@@ -266,6 +266,12 @@ pub fn generate_sepa_document(
                 format!("Invalid SEPA debtor IBAN at transaction {}", index + 1),
             ));
         }
+        if !transaction.debitor.mandate.id.is_valid() {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("Invalid SEPA mandate ID at transaction {}", index + 1),
+            ));
+        }
         if !transaction.purpose.is_valid() {
             return Err(Error::new(
                 ErrorKind::InvalidInput,

@@ -3,19 +3,23 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use crate::{
-    creditor_id::CreditorID, iban::IBAN, message_id::MessageID, name::Name, purpose::Purpose,
+    creditor_id::CreditorID, iban::IBAN, mandate_id::MandateID, message_id::MessageID, name::Name,
+    purpose::Purpose,
 };
 
-// EPC SDD Customer-to-PSP Implementation Guidelines 2025, section 1.4.
+// EPC SDD Core Customer-to-PSP Implementation Guidelines 2025 v1.0, §§1.4-1.5.3:
+// https://www.europeanpaymentscouncil.eu/document-library/implementation-guidelines/sepa-direct-debit-core-customer-psp-implementation-1
 const SEPA_BASIC_LATIN_CHARACTERS: &str =
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-?:().,'+ ";
 
 static IBAN_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    // Checks the generic IBAN pattern and length; country-specific formats are not checked.
     Regex::new(r"\A[A-Z]{2}[0-9]{2}[A-Za-z0-9]{11,30}\z")
         .expect("IBAN validation regex must compile")
 });
+// EPC §1.5.2 leaves the national identifier format country-specific; this checks its generic syntax.
 static CREDITOR_ID_REGEX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\A[A-Z]{2}[0-9]{2}[A-Z0-9]{3}[A-Z0-9]{1,28}\z")
+    Regex::new(r"\A[A-Z]{2}[0-9]{2}[A-Z0-9]{3}[A-Za-z0-9/?:().,'+-]{1,28}\z")
         .expect("SEPA creditor ID validation regex must compile")
 });
 static MAX_35_TEXT_REGEX: LazyLock<Regex> = LazyLock::new(|| {
@@ -31,10 +35,7 @@ pub trait Validatable {
 
 impl Validatable for MessageID {
     fn is_valid(&self) -> bool {
-        is_valid_text(&self.value, &MAX_35_TEXT_REGEX)
-            && !self.value.starts_with('/')
-            && !self.value.ends_with('/')
-            && !self.value.contains("//")
+        is_valid_identifier_text(&self.value, &MAX_35_TEXT_REGEX)
     }
 }
 
@@ -52,7 +53,27 @@ impl Validatable for IBAN {
 
 impl Validatable for CreditorID {
     fn is_valid(&self) -> bool {
-        CREDITOR_ID_REGEX.is_match(&self.value) && has_valid_mod97_checksum(&self.value)
+        if !is_valid_text(&self.value, &MAX_35_TEXT_REGEX) {
+            return false;
+        }
+
+        // EPC §1.5.2 makes creditor identifiers case- and space-insensitive.
+        let normalized_value: String = self
+            .value
+            .chars()
+            .filter(|character| *character != ' ')
+            .map(|character| character.to_ascii_uppercase())
+            .collect();
+
+        CREDITOR_ID_REGEX.is_match(&normalized_value)
+            && has_valid_identifier_slashes(&normalized_value)
+            && has_valid_creditor_id_checksum(&normalized_value)
+    }
+}
+
+impl Validatable for MandateID {
+    fn is_valid(&self) -> bool {
+        is_valid_identifier_text(&self.value, &MAX_35_TEXT_REGEX)
     }
 }
 
@@ -63,18 +84,41 @@ impl Validatable for Purpose {
 }
 
 fn is_valid_text(value: &str, regex: &Regex) -> bool {
-    !value.trim().is_empty()
-        && regex.is_match(value)
-        && value
-            .chars()
-            .all(|character| SEPA_BASIC_LATIN_CHARACTERS.contains(character))
+    !value.trim().is_empty() && regex.is_match(value) && has_only_basic_latin_characters(value)
+}
+
+fn is_valid_identifier_text(value: &str, regex: &Regex) -> bool {
+    is_valid_text(value, regex) && has_valid_identifier_slashes(value)
+}
+
+fn has_only_basic_latin_characters(value: &str) -> bool {
+    value
+        .chars()
+        .all(|character| SEPA_BASIC_LATIN_CHARACTERS.contains(character))
+}
+
+fn has_valid_identifier_slashes(value: &str) -> bool {
+    !value.starts_with('/') && !value.ends_with('/') && !value.contains("//")
 }
 
 fn has_valid_mod97_checksum(value: &str) -> bool {
-    let mut remainder = 0u32;
     let rotated_value: String = value[4..].chars().chain(value[..4].chars()).collect();
+    has_mod97_remainder_one(&rotated_value)
+}
 
-    for character in rotated_value.chars() {
+fn has_valid_creditor_id_checksum(value: &str) -> bool {
+    // EPC §1.5.2 excludes positions 5-7 and strips non-alphanumerics from the national part.
+    let check_input: String = value[7..]
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .chain(value[..4].chars())
+        .collect();
+    has_mod97_remainder_one(&check_input)
+}
+
+fn has_mod97_remainder_one(value: &str) -> bool {
+    let mut remainder = 0u32;
+    for character in value.chars() {
         let character = character.to_ascii_uppercase();
         if character.is_ascii_digit() {
             remainder = (remainder * 10 + u32::from(character as u8 - b'0')) % 97;
@@ -92,7 +136,8 @@ fn has_valid_mod97_checksum(value: &str) -> bool {
 mod tests {
     use super::Validatable;
     use crate::{
-        creditor_id::CreditorID, iban::IBAN, message_id::MessageID, name::Name, purpose::Purpose,
+        creditor_id::CreditorID, iban::IBAN, mandate_id::MandateID, message_id::MessageID,
+        name::Name, purpose::Purpose,
     };
 
     #[test]
@@ -199,14 +244,26 @@ mod tests {
     }
 
     #[test]
-    fn creditor_id_must_be_nonblank_and_at_most_35_characters() {
-        assert!(
-            CreditorID {
-                value: String::from("DE74ZZZ09999999999")
-            }
-            .is_valid()
-        );
-        for value in ["DE98ZZZ09999999999", "de74ZZZ09999999999", "DE74ZZZ"] {
+    fn creditor_id_must_follow_epc_format_and_checksum() {
+        for value in [
+            "DE98ZZZ09999999999",
+            "DE98ABC09999999999",
+            "de98zzz09999999999",
+            "DE 98 ZZZ 09999999999",
+        ] {
+            assert!(
+                CreditorID {
+                    value: value.to_owned()
+                }
+                .is_valid()
+            );
+        }
+        for value in [
+            "DE74ZZZ09999999999",
+            "DE98ZZZ",
+            "DE98ZZZ09999999999/",
+            "DE98ZZZ09999999999//x",
+        ] {
             assert!(
                 !CreditorID {
                     value: value.to_owned()
@@ -214,7 +271,7 @@ mod tests {
                 .is_valid()
             );
         }
-        let maximum_length_id = format!("DE12ZZZ{}", "1".repeat(28));
+        let maximum_length_id = format!("DE51ZZZ{}", "1".repeat(28));
         assert!(
             CreditorID {
                 value: maximum_length_id
@@ -223,10 +280,38 @@ mod tests {
         );
         assert!(
             !CreditorID {
-                value: format!("DE12ZZZ{}", "1".repeat(29))
+                value: format!("DE51ZZZ{}", "1".repeat(29))
             }
             .is_valid()
         );
+    }
+
+    #[test]
+    fn mandate_id_must_use_basic_latin_and_identifier_slash_rules() {
+        for value in ["mandate-42", "A z0/-?:().,'+", &"x".repeat(35)] {
+            assert!(
+                MandateID {
+                    value: value.to_owned()
+                }
+                .is_valid()
+            );
+        }
+        for value in [
+            "",
+            "   ",
+            &"x".repeat(36),
+            "mandat\u{e9}",
+            "/mandate",
+            "mandate/",
+            "man//date",
+        ] {
+            assert!(
+                !MandateID {
+                    value: value.to_owned()
+                }
+                .is_valid()
+            );
+        }
     }
 
     #[test]

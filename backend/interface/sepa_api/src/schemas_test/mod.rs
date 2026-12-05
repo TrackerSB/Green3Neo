@@ -26,7 +26,7 @@ mod test {
             .unwrap();
         let creditor = Creditor {
             id: CreditorID {
-                value: String::from("DE74ZZZ09999999999"),
+                value: String::from("DE98ZZZ09999999999"),
             },
             name: Name {
                 value: String::from("Gary Gathering"),
@@ -122,7 +122,16 @@ mod test {
         );
 
         let (message_id, date, mut creditor, transactions) = valid_inputs();
-        creditor.id.value = String::from("DE98ZZZ09999999999");
+        creditor.id.value = String::from("DE74ZZZ09999999999");
+        assert_eq!(
+            generate_sepa_document(message_id, date, creditor, transactions)
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
+        );
+
+        let (message_id, date, creditor, mut transactions) = valid_inputs();
+        transactions[0].debitor.mandate.id.value = String::from("/invalid");
         assert_eq!(
             generate_sepa_document(message_id, date, creditor, transactions)
                 .unwrap_err()
