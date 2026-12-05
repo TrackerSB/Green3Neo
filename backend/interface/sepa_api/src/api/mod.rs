@@ -1,5 +1,6 @@
 pub mod generation;
 pub mod init;
+pub mod transliteration;
 pub mod validation;
 
 use chrono::NaiveDateTime;

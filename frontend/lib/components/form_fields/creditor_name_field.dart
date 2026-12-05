@@ -1,5 +1,6 @@
 import 'package:green3neo/components/form_fields/async_validated_text_field.dart';
 import 'package:green3neo/interface/sepa_api/api.dart';
+import 'package:green3neo/interface/sepa_api/api/transliteration.dart';
 import 'package:green3neo/interface/sepa_api/api/validation.dart';
 import 'package:green3neo/localizer.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ class CreditorNameField extends AsyncValidatedTextField {
           labelText: Localizer.instance.text((l) => l.creditorName),
         ),
         validator: (value) => isValidCreditorName(value: value),
+        inputTransformer: (value) => transliterate(value: value),
         invalidMessage: () =>
             Localizer.instance.text((l) => l.invalidCreditorName),
         valueTransformer: (String? value) {

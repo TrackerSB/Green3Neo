@@ -23,6 +23,7 @@ clap = { version = "^4.5.53", features = ["derive"] }
 config = "^0.15.19"
 diesel = { version = "^2.2.6", features = ["chrono"] }
 directories = "^6.0.0"
+deunicode = "^1.6.2"
 dotenvy = "^0.15.7"
 flexi_logger = { version = "^0.32.0", features = [
     "async",

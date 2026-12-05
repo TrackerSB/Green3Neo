@@ -119,6 +119,8 @@ class SepaGenerationWizard extends StatelessWidget {
       creditorNameField.name,
       fromSaved: true,
     );
+    final String? untransformedCreditorName =
+        formState.fields[creditorNameField.name]?.value as String?;
     final IBAN? creditorIban = formState.getTransformedValue(
       creditorIbanField.name,
       fromSaved: true,
@@ -135,6 +137,7 @@ class SepaGenerationWizard extends StatelessWidget {
     if ((messageId == null) ||
         (amount == null) ||
         (creditorName == null) ||
+        (untransformedCreditorName == null) ||
         (creditorIban == null) ||
         (creditorId == null) ||
         (purpose == null)) {
@@ -188,7 +191,7 @@ class SepaGenerationWizard extends StatelessWidget {
 
       profile = profile.copyWith(
         creditor: Creditor(
-          name: creditorName,
+          name: Name(value: untransformedCreditorName),
           id: creditorId,
           iban: creditorIban,
         ),

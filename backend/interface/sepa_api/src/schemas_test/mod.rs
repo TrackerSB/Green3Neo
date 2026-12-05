@@ -26,7 +26,7 @@ mod test {
             .unwrap();
         let creditor = Creditor {
             id: CreditorID {
-                value: String::from("DE74ZZZ09999999999"),
+                value: String::from("DE98ZZZ09999999999"),
             },
             name: Name {
                 value: String::from("Gary Gathering"),
@@ -102,7 +102,7 @@ mod test {
     }
 
     #[test]
-    fn test_generate_sepa_document_rejects_invalid_creditor_and_purpose() {
+    fn test_generate_sepa_document_rejects_invalid_fields() {
         let (message_id, date, mut creditor, transactions) = valid_inputs();
         creditor.name.value = String::from("Gary & Gathering");
         assert_eq!(
@@ -122,7 +122,25 @@ mod test {
         );
 
         let (message_id, date, mut creditor, transactions) = valid_inputs();
-        creditor.id.value = String::from("DE98ZZZ09999999999");
+        creditor.id.value = String::from("DE74ZZZ09999999999");
+        assert_eq!(
+            generate_sepa_document(message_id, date, creditor, transactions)
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
+        );
+
+        let (message_id, date, creditor, mut transactions) = valid_inputs();
+        transactions[0].debitor.mandate.id.value = String::from("/invalid");
+        assert_eq!(
+            generate_sepa_document(message_id, date, creditor, transactions)
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
+        );
+
+        let (message_id, date, creditor, mut transactions) = valid_inputs();
+        transactions[0].debitor.iban.value = String::from("DE08370400440532013000");
         assert_eq!(
             generate_sepa_document(message_id, date, creditor, transactions)
                 .unwrap_err()
@@ -132,6 +150,15 @@ mod test {
 
         let (message_id, date, creditor, mut transactions) = valid_inputs();
         transactions[0].purpose.value = String::from("Lunch €12");
+        assert_eq!(
+            generate_sepa_document(message_id, date, creditor, transactions)
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
+        );
+
+        let (message_id, date, creditor, mut transactions) = valid_inputs();
+        transactions[0].debitor.name.value = String::from("Päula");
         assert_eq!(
             generate_sepa_document(message_id, date, creditor, transactions)
                 .unwrap_err()

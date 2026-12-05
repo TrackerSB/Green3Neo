@@ -8,9 +8,39 @@ import 'package:material_ui/material_ui.dart';
 
 final _logger = Logger("async_validated_text_field");
 
+sealed class _TransformationState {
+  const _TransformationState();
+}
+
+final class _NoTransformation extends _TransformationState {
+  const _NoTransformation();
+}
+
+final class _TransformationPending extends _TransformationState {
+  final String input;
+  final Future<String> future;
+
+  const _TransformationPending({required this.input, required this.future});
+}
+
+final class _TransformationSuccess extends _TransformationState {
+  final String input;
+  final String value;
+
+  const _TransformationSuccess({required this.input, required this.value});
+}
+
+final class _TransformationFailure extends _TransformationState {
+  final String input;
+
+  const _TransformationFailure({required this.input});
+}
+
 class AsyncValidatedTextFieldState extends State<AsyncValidatedTextField> {
   final FocusNode _focusNode = FocusNode();
   int _validationRequestId = 0;
+  int _transformationRequestId = 0;
+  _TransformationState _transformationState = const _NoTransformation();
   AsyncValidationScopeState? _validationScope;
 
   @override
@@ -36,8 +66,17 @@ class AsyncValidatedTextFieldState extends State<AsyncValidatedTextField> {
     }
   }
 
-  void _onChanged(String? _) {
+  void _onChanged(String? value) {
     _validationRequestId++;
+    if (widget.inputTransformer == null) {
+      return;
+    }
+
+    final input = value ?? "";
+    unawaited(
+      _transformInput(input)
+          .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+    );
   }
 
   Future<bool> validateAsync() => _validateCurrentValue();
@@ -50,14 +89,18 @@ class AsyncValidatedTextFieldState extends State<AsyncValidatedTextField> {
     }
 
     final value = fieldState.value as String? ?? "";
-    final requestId = ++_validationRequestId;
+    final validationRequestId = ++_validationRequestId;
 
-    bool isValid;
+    late final String validationValue;
     try {
-      isValid = await widget.validator(value);
-    } catch (error, stackTrace) {
-      _logger.severe("Asynchronous field validation failed", error, stackTrace);
-      if (_isCurrentRequest(formState, fieldState, value, requestId)) {
+      validationValue = await _transformInput(value);
+    } catch (_) {
+      if (_isCurrentValidation(
+        formState,
+        fieldState,
+        value,
+        validationRequestId,
+      )) {
         fieldState.invalidate(
           Localizer.instance.text((l) => l.validationUnavailable),
           shouldFocus: false,
@@ -66,7 +109,31 @@ class AsyncValidatedTextFieldState extends State<AsyncValidatedTextField> {
       return false;
     }
 
-    if (!_isCurrentRequest(formState, fieldState, value, requestId)) {
+    bool isValid;
+    try {
+      isValid = await widget.validator(validationValue);
+    } catch (error, stackTrace) {
+      _logger.severe("Asynchronous field validation failed", error, stackTrace);
+      if (_isCurrentValidation(
+        formState,
+        fieldState,
+        value,
+        validationRequestId,
+      )) {
+        fieldState.invalidate(
+          Localizer.instance.text((l) => l.validationUnavailable),
+          shouldFocus: false,
+        );
+      }
+      return false;
+    }
+
+    if (!_isCurrentValidation(
+      formState,
+      fieldState,
+      value,
+      validationRequestId,
+    )) {
       return false;
     }
 
@@ -78,26 +145,116 @@ class AsyncValidatedTextFieldState extends State<AsyncValidatedTextField> {
     return isValid;
   }
 
-  bool _isCurrentRequest(
+  Future<String> _transformInput(String value) {
+    final inputTransformer = widget.inputTransformer;
+    if (inputTransformer == null) {
+      return Future.value(value);
+    }
+    final currentState = _transformationState;
+    if (currentState is _TransformationPending && currentState.input == value) {
+      return currentState.future;
+    }
+    if (currentState is _TransformationSuccess && currentState.input == value) {
+      return Future.value(currentState.value);
+    }
+
+    final requestId = ++_transformationRequestId;
+    final future = Future<String>.sync(() => inputTransformer(value)).then(
+      (String transformedValue) {
+        if (_isCurrentTransformation(value, requestId)) {
+          setState(() {
+            _transformationState = _TransformationSuccess(
+              input: value,
+              value: transformedValue,
+            );
+          });
+        }
+        return transformedValue;
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (_isCurrentTransformation(value, requestId)) {
+          setState(() {
+            _transformationState = _TransformationFailure(input: value);
+          });
+        }
+        _logger.severe(
+          "Asynchronous field transformation failed",
+          error,
+          stackTrace,
+        );
+        Error.throwWithStackTrace(error, stackTrace);
+      },
+    );
+    setState(() {
+      _transformationState = _TransformationPending(
+        input: value,
+        future: future,
+      );
+    });
+    return future;
+  }
+
+  bool _isCurrentTransformation(String value, int requestId) {
+    final state = _transformationState;
+    if (!mounted ||
+        _transformationRequestId != requestId ||
+        state is! _TransformationPending ||
+        state.input != value) {
+      return false;
+    }
+    final currentValue =
+        FormBuilder.of(context)?.fields[widget.name]?.value as String? ?? "";
+    return currentValue == value;
+  }
+
+  String? _transformedInputForValueTransformer(String? value) {
+    if (value == null || widget.inputTransformer == null) {
+      return value;
+    }
+    final state = _transformationState;
+    return state is _TransformationSuccess && state.input == value
+        ? state.value
+        : null;
+  }
+
+  bool _isCurrentValidation(
     FormBuilderState formState,
     FormBuilderFieldState<FormBuilderField<dynamic>, dynamic> fieldState,
     String value,
-    int requestId,
+    int validationRequestId,
   ) {
     return mounted &&
-        _validationRequestId == requestId &&
+        _validationRequestId == validationRequestId &&
         identical(formState.fields[widget.name], fieldState) &&
         (fieldState.value as String? ?? "") == value;
   }
 
   @override
   Widget build(BuildContext context) {
+    final state = _transformationState;
+    final String? transformationFeedback;
+    if (state is _TransformationFailure) {
+      transformationFeedback = Localizer.instance.text(
+        (l) => l.validationUnavailable,
+      );
+    } else if (state is _TransformationSuccess && state.value != state.input) {
+      transformationFeedback = Localizer.instance.text(
+        (l) => l.transformedValuePreview(value: state.value),
+      );
+    } else {
+      transformationFeedback = null;
+    }
+
     return FormBuilderTextField(
       name: widget.name,
-      decoration: widget.decoration,
+      decoration: widget.decoration.copyWith(
+        helperText: transformationFeedback,
+      ),
       focusNode: _focusNode,
       onChanged: _onChanged,
-      valueTransformer: widget.valueTransformer,
+      valueTransformer: (String? value) => widget.valueTransformer?.call(
+        _transformedInputForValueTransformer(value),
+      ),
     );
   }
 
@@ -115,6 +272,7 @@ class AsyncValidatedTextField extends StatefulWidget {
   final String name;
   final InputDecoration decoration;
   final Future<bool> Function(String) validator;
+  final Future<String> Function(String)? inputTransformer;
   final String Function() invalidMessage;
   final dynamic Function(String?)? valueTransformer;
 
@@ -123,6 +281,7 @@ class AsyncValidatedTextField extends StatefulWidget {
     required this.decoration,
     required this.validator,
     required this.invalidMessage,
+    this.inputTransformer,
     this.valueTransformer,
     super.key,
   });

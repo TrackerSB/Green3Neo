@@ -11,5 +11,6 @@ crate-type = ["rlib"]
 
 [dependencies]
 chrono = { workspace = true }
+deunicode = { workspace = true }
 regex = { workspace = true }
 serde = { workspace = true }
