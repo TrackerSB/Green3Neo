@@ -253,14 +253,25 @@ pub fn generate_sepa_document(
             "Invalid SEPA creditor ID",
         ));
     }
-    if transactions
-        .iter()
-        .any(|transaction| !transaction.purpose.is_valid())
-    {
-        return Err(Error::new(
-            ErrorKind::InvalidInput,
-            "Invalid SEPA payment purpose",
-        ));
+    for (index, transaction) in transactions.iter().enumerate() {
+        if !transaction.debitor.name.is_valid() {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("Invalid SEPA debtor name at transaction {}", index + 1),
+            ));
+        }
+        if !transaction.debitor.iban.is_valid() {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("Invalid SEPA debtor IBAN at transaction {}", index + 1),
+            ));
+        }
+        if !transaction.purpose.is_valid() {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("Invalid SEPA payment purpose at transaction {}", index + 1),
+            ));
+        }
     }
 
     let document = generate_sepa_document_type(

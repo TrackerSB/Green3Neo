@@ -88,6 +88,14 @@
     "@invalidMessageId": {},
     "validationUnavailable": "Could not validate this value. Please try again.",
     "@validationUnavailable": {},
+    "transformedValuePreview": "SEPA output: {value}",
+    "@transformedValuePreview": {
+        "placeholders": {
+            "value": {
+                "type": "String"
+            }
+        }
+    },
     "sepaGenerationFailed": "Could not generate the SEPA file. Please check the entered data and try again.",
     "@sepaGenerationFailed": {},
     "settings": "Settings",

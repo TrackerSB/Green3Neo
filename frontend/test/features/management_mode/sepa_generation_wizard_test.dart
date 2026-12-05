@@ -40,8 +40,12 @@ class _FakeSepaApi implements sepa_api.RustLibApi {
   bool validationResult = true;
   Object? generationError;
   String generatedContent = "<document />";
+  MessageID? generatedMessageId;
   Creditor? generatedCreditor;
   List<Transaction>? generatedTransactions;
+  final List<String> validatedCreditorNames = [];
+  final List<String> validatedMessageIds = [];
+  final List<String> validatedPurposes = [];
 
   @override
   Future<String> crateApiGenerationGenerateSepaDocument({
@@ -50,6 +54,7 @@ class _FakeSepaApi implements sepa_api.RustLibApi {
     required Creditor creditor,
     required List<Transaction> transactions,
   }) async {
+    generatedMessageId = messageId;
     generatedCreditor = creditor;
     generatedTransactions = transactions;
     if (generationError case final error?) {
@@ -64,7 +69,10 @@ class _FakeSepaApi implements sepa_api.RustLibApi {
 
   @override
   Future<bool> crateApiValidationIsValidCreditorName({required String value}) =>
-      Future.value(validationResult);
+      Future.sync(() {
+        validatedCreditorNames.add(value);
+        return validationResult;
+      });
 
   @override
   Future<bool> crateApiValidationIsValidIban({required String value}) =>
@@ -72,11 +80,22 @@ class _FakeSepaApi implements sepa_api.RustLibApi {
 
   @override
   Future<bool> crateApiValidationIsValidMessageId({required String value}) =>
-      Future.value(validationResult);
+      Future.sync(() {
+        validatedMessageIds.add(value);
+        return validationResult;
+      });
 
   @override
   Future<bool> crateApiValidationIsValidPurpose({required String value}) =>
-      Future.value(validationResult);
+      Future.sync(() {
+        validatedPurposes.add(value);
+        return validationResult;
+      });
+
+  @override
+  Future<String> crateApiTransliterationTransliterate({
+    required String value,
+  }) async => value.replaceAll("é", "e").replaceAll("É", "E");
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -237,6 +256,38 @@ void main() {
     expect(find.text("Open wizard"), findsOneWidget);
   });
 
+  testWidgets("shows transliteration preview and generates translated text", (
+    tester,
+  ) async {
+    _filePickerPlatform.result = Uri.file("/downloads/sepaOutput.xml");
+    await _pumpWizard(tester, [_member()]);
+    await _enterValidForm(
+      tester,
+      messageId: "cafÉ-message",
+      creditorName: "Café",
+      purpose: "Café contribution",
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("SEPA output: Cafe"), findsOneWidget);
+    expect(find.text("SEPA output: Cafe contribution"), findsOneWidget);
+    expect(find.text("SEPA output: cafE-message"), findsOneWidget);
+
+    await tester.tap(find.byType(ElevatedButton).first);
+    await tester.pumpAndSettle();
+
+    expect(_sepaApi.validatedMessageIds, contains("cafE-message"));
+    expect(_sepaApi.validatedCreditorNames, contains("Cafe"));
+    expect(_sepaApi.validatedPurposes, contains("Cafe contribution"));
+    expect(_sepaApi.generatedMessageId?.value, "cafE-message");
+    expect(_sepaApi.generatedCreditor?.name.value, "Cafe");
+    expect(
+      _sepaApi.generatedTransactions?.single.purpose.value,
+      "Cafe contribution",
+    );
+    expect(_backendApi.savedProfile?.creditor?.name.value, "Café");
+  });
+
   testWidgets("handle a download directory lookup failure", (tester) async {
     _backendApi.downloadDirectoryError = StateError("directory unavailable");
     await _pumpWizard(tester, [_member()]);
@@ -291,13 +342,18 @@ Future<void> _pumpWizard(WidgetTester tester, List<Member> members) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _enterValidForm(WidgetTester tester) async {
-  const values = [
-    "message-123",
-    "New creditor",
+Future<void> _enterValidForm(
+  WidgetTester tester, {
+  String messageId = "message-123",
+  String creditorName = "New creditor",
+  String purpose = "Annual contribution",
+}) async {
+  final values = [
+    messageId,
+    creditorName,
     "DE02120300000000202051",
     "NEW-ID",
-    "Annual contribution",
+    purpose,
     "12.34",
   ];
   final fields = find.byType(EditableText);

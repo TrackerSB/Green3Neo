@@ -26,6 +26,7 @@
     "messageId": "ID für generierte Datei",
     "invalidMessageId": "Ungültige ID für generierte Datei",
     "validationUnavailable": "Dieser Wert konnte nicht überprüft werden. Bitte versuche es erneut.",
+    "transformedValuePreview": "SEPA-Ausgabe: {value}",
     "sepaGenerationFailed": "Die SEPA-Datei konnte nicht erstellt werden. Bitte überprüfe die eingegebenen Daten und versuche es erneut.",
     "settings": "Einstellungen"
 }
