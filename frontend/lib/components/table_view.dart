@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 
 import 'package:data_table_2/data_table_2.dart';
@@ -476,6 +478,86 @@ class TableViewBoolCellPopup extends TableViewCellPopup<BoolVariant> {
   }
 }
 
+double _measureTextWidth(BuildContext context, String value, TextStyle? style) {
+  final painter = TextPainter(
+    text: TextSpan(text: value, style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  return painter.width;
+}
+
+Map<String, double> _calculateColumnWidths<DataObject extends Object>(
+  BuildContext context,
+  TableViewSource<DataObject> tableViewSource,
+) {
+  final theme = Theme.of(context);
+  final dataTableTheme = DataTableTheme.of(context);
+  final dataTextStyle =
+      dataTableTheme.dataTextStyle ??
+      theme.dataTableTheme.dataTextStyle ??
+      theme.textTheme.bodyMedium;
+  final headingTextStyle =
+      theme.dataTableTheme.headingTextStyle ??
+      theme.textTheme.titleSmall;
+  final horizontalMargin = theme.dataTableTheme.horizontalMargin ?? 24.0;
+  final columnSpacing = theme.dataTableTheme.columnSpacing ?? 56.0;
+  final hasCheckboxColumn =
+      tableViewSource._onSelectedChanged != null &&
+      tableViewSource.content.isNotEmpty;
+  final columnNames = tableViewSource._generators.keys.toList();
+
+  return {
+    for (var index = 0; index < columnNames.length; index++)
+      columnNames[index]: _calculateColumnWidth(
+        context,
+        tableViewSource,
+        columnNames[index],
+        index,
+        columnNames.length,
+        headingTextStyle,
+        dataTextStyle,
+        horizontalMargin,
+        columnSpacing,
+        hasCheckboxColumn,
+      ),
+  };
+}
+
+double _calculateColumnWidth<DataObject extends Object>(
+  BuildContext context,
+  TableViewSource<DataObject> tableViewSource,
+  String columnName,
+  int columnIndex,
+  int columnCount,
+  TextStyle? headingTextStyle,
+  TextStyle? dataTextStyle,
+  double horizontalMargin,
+  double columnSpacing,
+  bool hasCheckboxColumn,
+) {
+  var width = _measureTextWidth(context, columnName, headingTextStyle);
+  for (final entry in tableViewSource.content) {
+    final value = reflectableMarker
+        .reflect(entry.value)
+        .invokeGetter(columnName);
+    width = math.max(
+      width,
+      _measureTextWidth(context, value?.toString() ?? "null", dataTextStyle),
+    );
+  }
+  final startPadding = columnIndex == 0
+      ? (hasCheckboxColumn ? horizontalMargin / 2 : horizontalMargin)
+      : columnSpacing / 2;
+  final endPadding = columnIndex == columnCount - 1
+      ? horizontalMargin
+      : columnSpacing / 2;
+  return width + startPadding + endPadding;
+}
+
+double _calculateTableMinWidth(Iterable<double> columnWidths) =>
+    columnWidths.fold<double>(96, (width, columnWidth) => width + columnWidth);
+
 class TableView<DataObject extends Object> extends StatelessWidget {
   final TableViewSource<DataObject> tableViewSource;
 
@@ -483,27 +565,35 @@ class TableView<DataObject extends Object> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (tableViewSource._generators.isEmpty) {
-      return Text(Localizer.instance.text((l) => l.noDataAvailable));
-    }
+    return ListenableBuilder(
+      listenable: tableViewSource,
+      builder: (context, _) {
+        if (tableViewSource._generators.isEmpty) {
+          return Text(Localizer.instance.text((l) => l.noDataAvailable));
+        }
 
-    final List<DataColumn> dataColumns = tableViewSource._generators
-        .map<String, DataColumn>((columnName, columnInfo) {
-          return MapEntry(columnName, DataColumn(label: Text(columnName)));
-        })
-        .values
-        .toList();
+        final columnWidths = _calculateColumnWidths(context, tableViewSource);
 
-    return PaginatedDataTable2(
-      columns: dataColumns,
-      source: tableViewSource,
-      rowsPerPage: 20,
-      showFirstLastButtons: true,
-      /* NOTE 2025-12-22: Even if true checkboxes are only visible if data
-       * rows have onSelectChanged set
-       */
-      showCheckboxColumn: true,
-      minWidth: 5000,
+        final List<DataColumn> dataColumns = columnWidths.entries
+            .map(
+              (column) =>
+                  DataColumn2(label: Text(column.key), minWidth: column.value),
+            )
+            .toList();
+        final minWidth = _calculateTableMinWidth(columnWidths.values);
+
+        return PaginatedDataTable2(
+          columns: dataColumns,
+          source: tableViewSource,
+          rowsPerPage: 20,
+          showFirstLastButtons: true,
+          /* NOTE 2025-12-22: Even if true checkboxes are only visible if data
+           * rows have onSelectChanged set
+           */
+          showCheckboxColumn: true,
+          minWidth: minWidth,
+        );
+      },
     );
   }
 }
