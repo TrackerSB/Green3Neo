@@ -1,9 +1,82 @@
+import 'package:flutter/rendering.dart';
+
+import 'package:data_table_2/data_table_2.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:green3neo/components/table_view.dart';
+import 'package:green3neo/interface/database_api/api/models.dart';
 import 'package:green3neo/l10n/app_localizations.dart';
+import 'package:green3neo/main.reflectable.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  setUpAll(initializeReflectable);
+
+  testWidgets("Table width follows its columns and content", (tester) async {
+    final source = TableViewSource<Member>()
+      ..content.add(
+        TableViewSourceEntry(
+          value: _createMember(surname: "Smith", city: "Town"),
+          selected: false,
+        ),
+      );
+    late BuildContext tableContext;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            tableContext = context;
+            source.initialize(
+              context: context,
+              propertyFilter: (name) => name == "surname" || name == "city",
+            );
+            return Scaffold(body: TableView<Member>(tableViewSource: source));
+          },
+        ),
+      ),
+    );
+
+    double tableMinWidth() => tester
+        .widget<PaginatedDataTable2>(find.byType(PaginatedDataTable2))
+        .minWidth!;
+
+    final initialWidth = tableMinWidth();
+    expect(initialWidth, greaterThan(0));
+
+    source.content.single.value.city = "A much longer city name";
+    source.content.notifyListeners();
+    await tester.pump();
+
+    final contentSizedWidth = tableMinWidth();
+    expect(contentSizedWidth, greaterThan(initialWidth));
+
+    source.initialize(
+      context: tableContext,
+      propertyFilter: (name) => name == "city",
+    );
+    source.notifyListeners();
+    await tester.pump();
+
+    expect(tableMinWidth(), lessThan(contentSizedWidth));
+
+    source.initialize(context: tableContext);
+    source.notifyListeners();
+    await tester.pump();
+
+    expectSingleLine(String value) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(value));
+      expect(
+        paragraph.size.height,
+        lessThanOrEqualTo(paragraph.preferredLineHeight + 1),
+      );
+    }
+
+    expectSingleLine("DE89370400440532013000");
+    expectSingleLine("COBADEFFXXX");
+  });
+
   testWidgets("Verify common properties and behavior of table view popups",
       (tester) async {
     // FIXME Verify all SupportedTypes
@@ -216,3 +289,24 @@ void main() {
     expect(numSubmitted, 0);
   });
 }
+
+Member _createMember({required String surname, required String city}) => Member(
+  membershipId: 1,
+  prename: "Alex",
+  surname: surname,
+  isMale: true,
+  street: "Main Street",
+  houseNumber: "1",
+  zipCode: "12345",
+  city: city,
+  isActive: true,
+  isFoundingMember: false,
+  isHonoraryMember: false,
+  isContributionfree: false,
+  iban: "DE89370400440532013000",
+  bic: "COBADEFFXXX",
+  hasGauEhrenzeichen: false,
+  isEhrenschriftfuehrer: false,
+  isEhrenvorstand: false,
+  isMemberOfBoard: false,
+);
