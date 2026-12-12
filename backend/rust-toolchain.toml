@@ -1,5 +1,5 @@
 [toolchain]
 channel = "1.98.0"
 profile = "minimal"
-components = ["rustc", "cargo", "rust-std", "rustfmt", "rust-analyzer"]
+components = ["rustc", "cargo", "rust-std", "rustfmt", "rust-analyzer", "clippy"]
 targets = ["x86_64-unknown-linux-gnu"]
