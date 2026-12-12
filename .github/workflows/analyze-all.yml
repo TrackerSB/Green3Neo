@@ -25,10 +25,7 @@ jobs:
         run: just build "$BUILD_DB_PROTOCOL" "$BUILD_DB_PROTOCOL"
       - name: Analyze backend with Clippy
         working-directory: backend
-        # Generated SEPA serializers trigger Clippy's deny-by-default never_loop lint.
-        run: >-
-          cargo clippy --workspace --release --locked --features "$BUILD_DB_PROTOCOL"
-          -- -A clippy::never_loop
+        run: cargo clippy --workspace --release --locked --features "$BUILD_DB_PROTOCOL"
       - name: Check for untranslated messages
         working-directory: frontend
         run: |
