@@ -23,6 +23,14 @@ jobs:
       - uses: ./.github/actions/prepare-application-build
       - name: Build for selected database protocol
         run: just build "$BUILD_DB_PROTOCOL" "$BUILD_DB_PROTOCOL"
+      - name: Check for untranslated messages
+        working-directory: frontend
+        run: |
+          jq -e 'length == 0' untranslated_messages.json > /dev/null || {
+            echo "::error::Untranslated messages found:"
+            cat untranslated_messages.json
+            exit 1
+          }
       - name: Analyze frontend
         working-directory: frontend
         run: fvm flutter analyze --fatal-infos
