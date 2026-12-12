@@ -77,6 +77,103 @@ void main() {
     expectSingleLine("COBADEFFXXX");
   });
 
+  testWidgets("Table columns sort rows in ascending and descending order", (
+    tester,
+  ) async {
+    final source = TableViewSource<Member>()
+      ..content.addAll([
+        TableViewSourceEntry(
+          value: _createMember(membershipId: 3, surname: "Smith", city: "Town"),
+          selected: false,
+        ),
+        TableViewSourceEntry(
+          value: _createMember(membershipId: 1, surname: "Adams", city: "Town"),
+          selected: false,
+        ),
+        TableViewSourceEntry(
+          value: _createMember(membershipId: 2, surname: "Brown", city: "Town"),
+          selected: false,
+        ),
+      ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            source.initialize(
+              context: context,
+              propertyFilter: (name) =>
+                  name == "surname" || name == "membershipId",
+            );
+            return Scaffold(body: TableView<Member>(tableViewSource: source));
+          },
+        ),
+      ),
+    );
+
+    List<String> surnames() =>
+        source.content.map((entry) => entry.value.surname).toList();
+
+    await tester.tap(find.text("surname"));
+    await tester.pumpAndSettle();
+    expect(surnames(), ["Adams", "Brown", "Smith"]);
+
+    await tester.tap(find.text("surname"));
+    await tester.pumpAndSettle();
+    expect(surnames(), ["Smith", "Brown", "Adams"]);
+
+    await tester.tap(find.text("membershipId"));
+    await tester.pumpAndSettle();
+    expect(source.content.map((entry) => entry.value.membershipId), [1, 2, 3]);
+  });
+
+  testWidgets("Table initially sorts by its first visible column", (
+    tester,
+  ) async {
+    final source = TableViewSource<Member>();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            source.initialize(
+              context: context,
+              propertyFilter: (name) => name == "surname",
+            );
+            return Scaffold(body: TableView<Member>(tableViewSource: source));
+          },
+        ),
+      ),
+    );
+
+    final table = tester.widget<PaginatedDataTable2>(
+      find.byType(PaginatedDataTable2),
+    );
+    expect(table.sortColumnIndex, 0);
+    expect(table.sortAscending, isTrue);
+
+    source.content.addAll([
+      TableViewSourceEntry(
+        value: _createMember(surname: "Smith", city: "Town"),
+        selected: false,
+      ),
+      TableViewSourceEntry(
+        value: _createMember(surname: "Adams", city: "Town"),
+        selected: false,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(source.content.map((entry) => entry.value.surname), [
+      "Adams",
+      "Smith",
+    ]);
+  });
+
   testWidgets("Verify common properties and behavior of table view popups",
       (tester) async {
     // FIXME Verify all SupportedTypes
@@ -290,8 +387,12 @@ void main() {
   });
 }
 
-Member _createMember({required String surname, required String city}) => Member(
-  membershipId: 1,
+Member _createMember({
+  int membershipId = 1,
+  required String surname,
+  required String city,
+}) => Member(
+  membershipId: membershipId,
   prename: "Alex",
   surname: surname,
   isMale: true,
