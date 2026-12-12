@@ -498,8 +498,7 @@ Map<String, double> _calculateColumnWidths<DataObject extends Object>(
       theme.dataTableTheme.dataTextStyle ??
       theme.textTheme.bodyMedium;
   final headingTextStyle =
-      theme.dataTableTheme.headingTextStyle ??
-      theme.textTheme.titleSmall;
+      theme.dataTableTheme.headingTextStyle ?? theme.textTheme.titleSmall;
   final horizontalMargin = theme.dataTableTheme.horizontalMargin ?? 24.0;
   final columnSpacing = theme.dataTableTheme.columnSpacing ?? 56.0;
   final hasCheckboxColumn =
@@ -575,9 +574,16 @@ class TableView<DataObject extends Object> extends StatelessWidget {
         final columnWidths = _calculateColumnWidths(context, tableViewSource);
 
         final List<DataColumn> dataColumns = columnWidths.entries
+            .toList()
+            .asMap()
+            .entries
             .map(
-              (column) =>
-                  DataColumn2(label: Text(column.key), minWidth: column.value),
+              (column) => DataColumn2(
+                label: Text(column.value.key),
+                minWidth: column.value.value,
+                onSort: (_, ascending) =>
+                    tableViewSource.sort(column.key, ascending),
+              ),
             )
             .toList();
         final minWidth = _calculateTableMinWidth(columnWidths.values);
@@ -585,6 +591,8 @@ class TableView<DataObject extends Object> extends StatelessWidget {
         return PaginatedDataTable2(
           columns: dataColumns,
           source: tableViewSource,
+          sortColumnIndex: tableViewSource._sortColumnIndex,
+          sortAscending: tableViewSource._sortAscending,
           rowsPerPage: 20,
           showFirstLastButtons: true,
           /* NOTE 2025-12-22: Even if true checkboxes are only visible if data
@@ -610,8 +618,18 @@ class TableViewSource<DataObject extends Object> extends DataTableSource {
   final Map<String, DataCellGenerator<DataObject>> _generators = {};
   void Function(DataObject, bool)? _onSelectedChanged;
   bool _isInitialized = false;
+  String? _sortColumnName;
+  bool _sortAscending = true;
+  bool _isSortingContent = false;
 
   TableViewSource();
+
+  int? get _sortColumnIndex {
+    final columnName = _sortColumnName;
+    return columnName == null
+        ? null
+        : _generators.keys.toList().indexOf(columnName);
+  }
 
   void initialize({
     required BuildContext context,
@@ -632,14 +650,72 @@ class TableViewSource<DataObject extends Object> extends DataTableSource {
         propertyFilter,
       ),
     );
+    if (_sortColumnName != null && !_generators.containsKey(_sortColumnName)) {
+      _sortColumnName = null;
+    }
+    if (_sortColumnName == null && _generators.isNotEmpty) {
+      _sortColumnName = _generators.keys.first;
+      _sortAscending = true;
+    }
 
     if (!_isInitialized) {
-      content.addListener(() {
-        notifyListeners();
-      });
+      content.addListener(_handleContentChanged);
 
       _isInitialized = true;
     }
+
+    _sortContent();
+  }
+
+  void sort(int columnIndex, bool ascending) {
+    if (_isSortingContent) {
+      return;
+    }
+
+    final columnName = _generators.keys.elementAt(columnIndex);
+    _sortColumnName = columnName;
+    _sortAscending = ascending;
+
+    if (_sortContent()) {
+      notifyListeners();
+    }
+  }
+
+  void _handleContentChanged() {
+    if (_isSortingContent) {
+      return;
+    }
+
+    _sortContent();
+    notifyListeners();
+  }
+
+  bool _sortContent() {
+    if (_isSortingContent) {
+      return false;
+    }
+
+    final columnName = _sortColumnName;
+    if (columnName == null) {
+      return false;
+    }
+
+    _isSortingContent = true;
+    try {
+      content.sort((first, second) {
+        final firstValue = reflectableMarker
+            .reflect(first.value)
+            .invokeGetter(columnName);
+        final secondValue = reflectableMarker
+            .reflect(second.value)
+            .invokeGetter(columnName);
+        final comparison = _compareSortValues(firstValue, secondValue);
+        return _sortAscending ? comparison : -comparison;
+      });
+    } finally {
+      _isSortingContent = false;
+    }
+    return true;
   }
 
   @override
@@ -684,4 +760,26 @@ class TableViewSource<DataObject extends Object> extends DataTableSource {
   @override
   int get selectedRowCount =>
       content.where((entry) => entry.selected == true).length;
+}
+
+int _compareSortValues(Object? first, Object? second) {
+  if (first == null) {
+    return second == null ? 0 : -1;
+  }
+  if (second == null) {
+    return 1;
+  }
+  if (first is int && second is int) {
+    return first.compareTo(second);
+  }
+  if (first is String && second is String) {
+    return first.compareTo(second);
+  }
+  if (first is bool && second is bool) {
+    if (first == second) {
+      return 0;
+    }
+    return first ? 1 : -1;
+  }
+  return first.toString().compareTo(second.toString());
 }
