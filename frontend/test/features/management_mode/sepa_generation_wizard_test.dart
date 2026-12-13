@@ -95,6 +95,7 @@ class _FakeSepaApi implements sepa_api.RustLibApi {
   @override
   Future<String> crateApiTransliterationTransliterate({
     required String value,
+    required String locale,
   }) async => value.replaceAll("é", "e").replaceAll("É", "E");
 
   @override
