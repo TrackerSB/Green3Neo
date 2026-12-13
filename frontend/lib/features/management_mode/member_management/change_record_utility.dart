@@ -17,12 +17,13 @@ Future<bool> commitDataChanges(List<ChangeRecord> changeRecords) async {
   final LoadedProfileManager profile = await getIt
       .getAsync<LoadedProfileManager>();
 
-  if (profile.connection == null) {
+  final connection = profile.databaseConnection;
+  if (connection == null) {
     return false;
   }
 
   final BigInt actualNumUpdatedRows = await changeMember(
-    connection: profile.connection!,
+    connection: connection,
     changes: records,
   );
 

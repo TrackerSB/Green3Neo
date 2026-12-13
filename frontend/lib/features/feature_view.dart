@@ -309,11 +309,17 @@ class FeatureSettingsPage extends StatelessWidget {
                    * requested by the user
                    */
                   if (entry.value.featureUserRequested.value) {
-                    if (!currentChangedProfile!.features.contains(entry.key)) {
-                      currentChangedProfile!.features.add(entry.key);
+                    if (!currentChangedProfile!.userProfile.features.contains(
+                      entry.key,
+                    )) {
+                      currentChangedProfile!.userProfile.features.add(
+                        entry.key,
+                      );
                     }
                   } else {
-                    currentChangedProfile!.features.remove(entry.key);
+                    currentChangedProfile!.userProfile.features.remove(
+                      entry.key,
+                    );
                   }
                 }
                 await currentChangedProfile!.save();
@@ -342,7 +348,8 @@ class FeatureSettingsPage extends StatelessWidget {
 
                     final featureView = _FeatureSettingsView(
                       descriptions: snapshotData.descriptions!,
-                      initialFeatures: currentChangedProfile!.features,
+                      initialFeatures:
+                          currentChangedProfile!.userProfile.features,
                     );
 
                     profileFeatureStates = featureView.profileFeatures;

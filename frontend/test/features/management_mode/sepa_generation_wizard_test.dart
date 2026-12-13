@@ -7,8 +7,11 @@ import 'package:green3neo/features/loaded_profile.dart';
 import 'package:green3neo/features/management_mode/sepa_management/sepa_generation_wizard.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/backend_api/api/profile_manager.dart';
+import 'package:green3neo/interface/backend_api/api.dart' as backend_types;
 import 'package:green3neo/interface/backend_api/frb_generated.dart'
     as backend_api;
+import 'package:green3neo/interface/backend_api/user_profile.dart'
+    as backend_types;
 import 'package:green3neo/interface/database_api/api/models.dart';
 import 'package:green3neo/interface/sepa_api/api.dart';
 import 'package:green3neo/interface/sepa_api/frb_generated.dart' as sepa_api;
@@ -29,7 +32,7 @@ class _FakeBackendApi implements backend_api.RustLibApi {
   }
 
   @override
-  Future<void> crateApiFeatureSaveProfileManager({
+  Future<void> crateApiProfileManagerSaveProfileManager({
     required ProfileManager profile,
   }) async {
     savedProfile = profile;
@@ -150,10 +153,13 @@ void main() {
 
     getIt.registerLazySingletonAsync<LoadedProfileManager>(
       () async => LoadedProfileManager.create(
-        creditor: const Creditor(
-          name: Name(value: "Saved creditor"),
-          id: CreditorID(value: "SAVED-ID"),
-          iban: IBAN(value: "DE02120300000000202051"),
+        userProfile: backend_types.UserProfile(
+          creditor: const backend_types.Creditor(
+            name: backend_types.Name(value: "Saved creditor"),
+            id: backend_types.CreditorID(value: "SAVED-ID"),
+            iban: backend_types.IBAN(value: "DE02120300000000202051"),
+          ),
+          features: {},
         ),
       ),
     );

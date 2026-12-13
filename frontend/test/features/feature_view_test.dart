@@ -3,6 +3,7 @@ import 'package:graphview/GraphView.dart';
 import 'package:green3neo/features/feature_view.dart';
 import 'package:green3neo/features/loaded_profile.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
+import 'package:green3neo/interface/backend_api/user_profile.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> pumpFeatureView(
@@ -12,7 +13,7 @@ Future<void> pumpFeatureView(
 ) async {
   final loader = Future<PreloadingData>.sync(() {
     final loadedProfile = LoadedProfileManager.create(
-      features: enabledFeatures,
+      userProfile: UserProfile(features: enabledFeatures),
     );
     final data = PreloadingData.create(
       descriptions: descriptions,

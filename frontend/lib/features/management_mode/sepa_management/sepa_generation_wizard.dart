@@ -190,8 +190,8 @@ class SepaGenerationWizard extends StatelessWidget {
       LoadedProfileManager profile = await getIt
           .getAsync<LoadedProfileManager>();
 
-      profile = profile.copyWith(
-        creditor: Creditor(
+      profile.updateCreditor(
+        Creditor(
           name: Name(value: untransformedCreditorName),
           id: creditorId,
           iban: creditorIban,
@@ -220,13 +220,13 @@ class SepaGenerationWizard extends StatelessWidget {
         return;
       }
       formState.fields[creditorNameField.name]?.didChange(
-        profile.creditor?.name.value,
+        profile.sepaCreditor?.name.value,
       );
       formState.fields[creditorIbanField.name]?.didChange(
-        profile.creditor?.iban.value,
+        profile.sepaCreditor?.iban.value,
       );
       formState.fields[creditorIdField.name]?.didChange(
-        profile.creditor?.id.value,
+        profile.sepaCreditor?.id.value,
       );
     });
 

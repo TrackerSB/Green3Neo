@@ -4,6 +4,7 @@ import 'package:green3neo/features/frontend_feature.dart';
 import 'package:green3neo/features/loaded_profile.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/backend_api/frb_generated.dart';
+import 'package:green3neo/interface/backend_api/user_profile.dart';
 import 'package:logging/logging.dart';
 
 class _FakeRustLibApi implements RustLibApi {
@@ -80,7 +81,9 @@ void main() {
   test("register non-system features enabled in the profile", () async {
     _initializeFeatureRegistrationTest();
     GetIt.instance.registerSingletonAsync<LoadedProfileManager>(
-      () async => LoadedProfileManager.create(features: {Feature.memberView}),
+      () async => LoadedProfileManager.create(
+        userProfile: UserProfile(features: {Feature.memberView}),
+      ),
     );
     final feature = _TestFeature(Feature.memberView);
 

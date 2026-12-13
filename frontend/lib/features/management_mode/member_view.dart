@@ -47,12 +47,13 @@ class MemberView extends WatchingWidget {
     return getIt.getAsync<LoadedProfileManager>().then((
       LoadedProfileManager profile,
     ) {
-      if (profile.connection == null) {
+      final connection = profile.databaseConnection;
+      if (connection == null) {
         _logger.severe("Cannot reload data without configured connection");
         return false;
       }
 
-      return getAllMembers(connection: profile.connection!).then((members) {
+      return getAllMembers(connection: connection).then((members) {
         _tableViewSource.content.clear();
         _changeRecords.clear();
 

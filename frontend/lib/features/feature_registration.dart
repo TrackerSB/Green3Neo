@@ -27,7 +27,7 @@ abstract mixin class FeatureRegistration {
       } else if (getIt.isRegistered<LoadedProfileManager>()) {
         final LoadedProfileManager profile = await getIt
             .getAsync<LoadedProfileManager>();
-        if (profile.features.contains(feature)) {
+        if (profile.userProfile.features.contains(feature)) {
           registerUnconditionally();
           _registeredFeatures.add(feature);
         }
