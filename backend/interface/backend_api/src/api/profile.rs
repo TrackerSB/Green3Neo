@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashSet, VecDeque},
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -11,14 +11,14 @@ use log::warn;
 use sepa_types::creditor::Creditor;
 use serde::{Deserialize, Serialize};
 
-use crate::api::feature::{ALWAYS_ON_FEATURES, Feature, get_feature_description};
+use crate::api::feature::Feature;
+use crate::api::feature_manager::FeatureManager;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Profile {
     pub creditor: Option<Creditor>,
     pub connection: Option<ConnectionDescription>,
-    // FIXME Separate system features from profile features
     pub features: HashSet<Feature>,
 }
 
@@ -59,7 +59,21 @@ fn load_profile_from_path(config_save_path: &Path) -> Option<Profile> {
     }
 
     let mut profile: Profile = deserialized_profile.unwrap();
-    let added_features = add_missing_required_features(&mut profile);
+    let explicitly_configured_features = profile.features.clone();
+    let manager = FeatureManager::profile_at(config_save_path);
+    let normalized_features = match manager.load_profile_features(profile.features.clone()) {
+        Ok(features) => features,
+        Err(error) => {
+            warn!("Could not validate profile features due to '{:?}'", error);
+            return None;
+        }
+    };
+    profile.features = normalized_features;
+    let added_features = profile
+        .features
+        .difference(&explicitly_configured_features)
+        .cloned()
+        .collect::<HashSet<_>>();
     if !added_features.is_empty() {
         warn!(
             "Added required profile features {:?} while loading profile",
@@ -70,38 +84,28 @@ fn load_profile_from_path(config_save_path: &Path) -> Option<Profile> {
     Some(profile)
 }
 
-fn add_missing_required_features(profile: &mut Profile) -> HashSet<Feature> {
-    let mut added_features = HashSet::new();
-    for feature in ALWAYS_ON_FEATURES.iter() {
-        if profile.features.insert(feature.clone()) {
-            added_features.insert(feature.clone());
-        }
-    }
-
-    let mut features_to_check: VecDeque<_> = profile.features.iter().cloned().collect();
-    while let Some(feature) = features_to_check.pop_front() {
-        for dependency in get_feature_description(feature).dependencies {
-            if profile.features.insert(dependency.clone()) {
-                added_features.insert(dependency.clone());
-                features_to_check.push_back(dependency);
-            }
-        }
-    }
-
-    added_features
-}
-
 pub fn save_profile(profile: Profile) {
     save_profile_to_path(profile, &get_profile_config_path());
 }
 
 fn save_profile_to_path(profile: Profile, config_save_path: &Path) {
-    let serialized_profile = toml::to_string_pretty(&profile);
+    let manager = FeatureManager::profile_at(config_save_path);
+    let normalized_profile = match manager.load_profile_features(profile.features.clone()) {
+        Ok(features) => {
+            let mut normalized_profile = profile;
+            normalized_profile.features = features;
+            normalized_profile
+        }
+        Err(error) => {
+            warn!("Could not validate profile features due to '{:?}'", error);
+            return;
+        }
+    };
+    let serialized_profile = toml::to_string_pretty(&normalized_profile);
 
     if serialized_profile.is_err() {
         warn!(
-            "Could not serialize profile '{:?}' due to '{}'",
-            profile,
+            "Could not serialize profile due to '{}'",
             serialized_profile.err().unwrap()
         );
         return;
@@ -127,8 +131,8 @@ mod tests {
         sync::atomic::{AtomicUsize, Ordering},
     };
 
-    use super::{Profile, load_profile_from_path, save_profile_to_path};
-    use crate::api::feature::{ALWAYS_ON_FEATURES, Feature};
+    use super::{load_profile_from_path, save_profile_to_path, Profile};
+    use crate::api::feature::Feature;
 
     struct TestProfilePath {
         path: PathBuf,
@@ -167,9 +171,7 @@ mod tests {
         let loaded_profile = load_profile_from_path(&test_file.path).expect("load saved profile");
 
         assert!(loaded_profile.features.contains(&Feature::MemberView));
-        for feature in ALWAYS_ON_FEATURES.iter() {
-            assert!(loaded_profile.features.contains(feature));
-        }
+        assert_eq!(loaded_profile.features.len(), 1);
     }
 
     #[test]
@@ -205,10 +207,7 @@ mod tests {
 
         assert!(loaded_profile.creditor.is_none());
         assert!(loaded_profile.connection.is_none());
-        assert_eq!(loaded_profile.features.len(), ALWAYS_ON_FEATURES.len());
-        for feature in ALWAYS_ON_FEATURES.iter() {
-            assert!(loaded_profile.features.contains(feature));
-        }
+        assert!(loaded_profile.features.is_empty());
     }
 
     #[test]
@@ -223,20 +222,13 @@ mod tests {
         let loaded_profile = load_profile_from_path(&test_file.path)
             .expect("load profile with missing dependencies");
 
-        assert!(
-            loaded_profile
-                .features
-                .contains(&Feature::SepaManagementMode)
-        );
+        assert!(loaded_profile
+            .features
+            .contains(&Feature::SepaManagementMode));
         assert!(loaded_profile.features.contains(&Feature::MemberView));
-        assert!(
-            loaded_profile
-                .features
-                .contains(&Feature::SepaGenerationWizard)
-        );
-        for feature in ALWAYS_ON_FEATURES.iter() {
-            assert!(loaded_profile.features.contains(feature));
-        }
-        assert_eq!(loaded_profile.features.len(), 5);
+        assert!(loaded_profile
+            .features
+            .contains(&Feature::SepaGenerationWizard));
+        assert_eq!(loaded_profile.features.len(), 3);
     }
 }

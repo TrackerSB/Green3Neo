@@ -1,4 +1,5 @@
 pub mod feature;
+pub mod feature_manager;
 pub mod init;
 pub mod logging;
 pub mod paths;
