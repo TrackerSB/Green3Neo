@@ -1160,12 +1160,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "deunicode"
-version = "1.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "abd57806937c9cc163efc8ea3910e00a62e2aeb0b8119f1793a978088f8f6b04"
-
-[[package]]
 name = "diesel"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3536,9 +3530,9 @@ name = "sepa_types"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "deunicode",
  "regex",
  "serde",
+ "text-transliterate",
 ]
 
 [[package]]
@@ -4153,6 +4147,12 @@ dependencies = [
  "rustix",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "text-transliterate"
+version = "8.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e26c451121d6ce4d0e26e923e43baf69832e0970f109d855c07b9d814a157d9c"
 
 [[package]]
 name = "thiserror"

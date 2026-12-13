@@ -11,10 +11,15 @@ import 'package:material_ui/material_ui.dart';
 Widget _buildForm(
   Future<bool> Function(String) validator, {
   GlobalKey<AsyncValidationScopeState>? scopeKey,
-  Future<String> Function(String)? inputTransformer,
+  Future<String> Function(String, String)? inputTransformer,
+  Locale? locale,
 }) {
   return MaterialApp(
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    locale: locale,
+    localizationsDelegates: [
+      AppLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
+    ],
     supportedLocales: AppLocalizations.supportedLocales,
     home: Builder(
       builder: (context) {
@@ -78,7 +83,7 @@ void main() {
           return true;
         },
         scopeKey: scopeKey,
-        inputTransformer: (value) {
+        inputTransformer: (value, _) {
           transformationCount++;
           return transformResponse.future;
         },
@@ -117,7 +122,7 @@ void main() {
           return true;
         },
         scopeKey: scopeKey,
-        inputTransformer: (value) {
+        inputTransformer: (value, _) {
           transformationCount++;
           return Future.error(StateError("transformation failed"));
         },
@@ -154,7 +159,7 @@ void main() {
           return true;
         },
         scopeKey: scopeKey,
-        inputTransformer: (value) {
+        inputTransformer: (value, _) {
           transformationCount++;
           return value == "old input"
               ? oldTransformResponse.future
@@ -182,6 +187,27 @@ void main() {
     expect(await scopeKey.currentState!.validateAll(), isTrue);
     expect(transformedValues, ["new input"]);
     expect(find.text("Invalid test field"), findsNothing);
+  });
+
+  testWidgets("passes the resolved UI locale to the input transformer", (
+    tester,
+  ) async {
+    String? receivedLocale;
+    await tester.pumpWidget(
+      _buildForm(
+        (_) async => true,
+        locale: const Locale("de"),
+        inputTransformer: (value, locale) async {
+          receivedLocale = locale;
+          return value;
+        },
+      ),
+    );
+
+    await tester.enterText(find.byType(EditableText).first, "text");
+    await tester.pumpAndSettle();
+
+    expect(receivedLocale, "de");
   });
 
   testWidgets("ignores an outdated validation response", (tester) async {

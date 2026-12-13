@@ -13,7 +13,8 @@ class MessageIdField extends AsyncValidatedTextField {
           labelText: Localizer.instance.text((l) => l.messageId),
         ),
         validator: (value) => isValidMessageId(value: value),
-        inputTransformer: (value) => transliterate(value: value),
+        inputTransformer: (value, locale) =>
+            transliterate(value: value, locale: locale),
         invalidMessage: () =>
             Localizer.instance.text((l) => l.invalidMessageId),
         valueTransformer: (String? value) {

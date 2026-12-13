@@ -18,16 +18,26 @@ final class _NoTransformation extends _TransformationState {
 
 final class _TransformationPending extends _TransformationState {
   final String input;
+  final String locale;
   final Future<String> future;
 
-  const _TransformationPending({required this.input, required this.future});
+  const _TransformationPending({
+    required this.input,
+    required this.locale,
+    required this.future,
+  });
 }
 
 final class _TransformationSuccess extends _TransformationState {
   final String input;
+  final String locale;
   final String value;
 
-  const _TransformationSuccess({required this.input, required this.value});
+  const _TransformationSuccess({
+    required this.input,
+    required this.locale,
+    required this.value,
+  });
 }
 
 final class _TransformationFailure extends _TransformationState {
@@ -40,6 +50,7 @@ class AsyncValidatedTextFieldState extends State<AsyncValidatedTextField> {
   final FocusNode _focusNode = FocusNode();
   int _validationRequestId = 0;
   int _transformationRequestId = 0;
+  String? _locale;
   _TransformationState _transformationState = const _NoTransformation();
   AsyncValidationScopeState? _validationScope;
 
@@ -52,6 +63,20 @@ class AsyncValidatedTextFieldState extends State<AsyncValidatedTextField> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    if (_locale != locale) {
+      _locale = locale;
+      _transformationRequestId++;
+      _transformationState = const _NoTransformation();
+      final value =
+          FormBuilder.of(context)?.fields[widget.name]?.value as String?;
+      if (value != null && widget.inputTransformer != null) {
+        unawaited(
+          _transformInput(value)
+              .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+        );
+      }
+    }
     final validationScope = AsyncValidationScope.maybeOf(context);
     if (!identical(validationScope, _validationScope)) {
       _validationScope?.unregister(this);
@@ -150,56 +175,66 @@ class AsyncValidatedTextFieldState extends State<AsyncValidatedTextField> {
     if (inputTransformer == null) {
       return Future.value(value);
     }
+    final locale = Localizations.localeOf(context).toLanguageTag();
     final currentState = _transformationState;
-    if (currentState is _TransformationPending && currentState.input == value) {
+    if (currentState is _TransformationPending &&
+        currentState.input == value &&
+        currentState.locale == locale) {
       return currentState.future;
     }
-    if (currentState is _TransformationSuccess && currentState.input == value) {
+    if (currentState is _TransformationSuccess &&
+        currentState.input == value &&
+        currentState.locale == locale) {
       return Future.value(currentState.value);
     }
 
     final requestId = ++_transformationRequestId;
-    final future = Future<String>.sync(() => inputTransformer(value)).then(
-      (String transformedValue) {
-        if (_isCurrentTransformation(value, requestId)) {
-          setState(() {
-            _transformationState = _TransformationSuccess(
-              input: value,
-              value: transformedValue,
+    final future = Future<String>.sync(() => inputTransformer(value, locale))
+        .then(
+          (String transformedValue) {
+            if (_isCurrentTransformation(value, locale, requestId)) {
+              setState(() {
+                _transformationState = _TransformationSuccess(
+                  input: value,
+                  locale: locale,
+                  value: transformedValue,
+                );
+              });
+            }
+            return transformedValue;
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (_isCurrentTransformation(value, locale, requestId)) {
+              setState(() {
+                _transformationState = _TransformationFailure(input: value);
+              });
+            }
+            _logger.severe(
+              "Asynchronous field transformation failed",
+              error,
+              stackTrace,
             );
-          });
-        }
-        return transformedValue;
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        if (_isCurrentTransformation(value, requestId)) {
-          setState(() {
-            _transformationState = _TransformationFailure(input: value);
-          });
-        }
-        _logger.severe(
-          "Asynchronous field transformation failed",
-          error,
-          stackTrace,
+            Error.throwWithStackTrace(error, stackTrace);
+          },
         );
-        Error.throwWithStackTrace(error, stackTrace);
-      },
-    );
     setState(() {
       _transformationState = _TransformationPending(
         input: value,
+        locale: locale,
         future: future,
       );
     });
     return future;
   }
 
-  bool _isCurrentTransformation(String value, int requestId) {
+  bool _isCurrentTransformation(String value, String locale, int requestId) {
     final state = _transformationState;
     if (!mounted ||
         _transformationRequestId != requestId ||
+        Localizations.localeOf(context).toLanguageTag() != locale ||
         state is! _TransformationPending ||
-        state.input != value) {
+        state.input != value ||
+        state.locale != locale) {
       return false;
     }
     final currentValue =
@@ -212,7 +247,10 @@ class AsyncValidatedTextFieldState extends State<AsyncValidatedTextField> {
       return value;
     }
     final state = _transformationState;
-    return state is _TransformationSuccess && state.input == value
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    return state is _TransformationSuccess &&
+            state.input == value &&
+            state.locale == locale
         ? state.value
         : null;
   }
@@ -272,7 +310,7 @@ class AsyncValidatedTextField extends StatefulWidget {
   final String name;
   final InputDecoration decoration;
   final Future<bool> Function(String) validator;
-  final Future<String> Function(String)? inputTransformer;
+  final Future<String> Function(String, String)? inputTransformer;
   final String Function() invalidMessage;
   final dynamic Function(String?)? valueTransformer;
 

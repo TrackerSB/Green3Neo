@@ -13,7 +13,8 @@ class CreditorNameField extends AsyncValidatedTextField {
           labelText: Localizer.instance.text((l) => l.creditorName),
         ),
         validator: (value) => isValidCreditorName(value: value),
-        inputTransformer: (value) => transliterate(value: value),
+        inputTransformer: (value, locale) =>
+            transliterate(value: value, locale: locale),
         invalidMessage: () =>
             Localizer.instance.text((l) => l.invalidCreditorName),
         valueTransformer: (String? value) {
