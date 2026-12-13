@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
-import 'package:green3neo/features/loaded_profile.dart';
+import 'package:green3neo/features/loaded_profile_manager.dart';
 import 'package:green3neo/features/management_mode/sepa_management/sepa_generation_wizard.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/backend_api/api/profile_manager.dart';

@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:graphview/GraphView.dart';
 import 'package:green3neo/features/feature_registration.dart';
-import 'package:green3neo/features/loaded_profile.dart';
+import 'package:green3neo/features/loaded_profile_manager.dart';
 import 'package:green3neo/features/widget_feature.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:injectable/injectable.dart';

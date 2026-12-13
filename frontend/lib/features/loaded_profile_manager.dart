@@ -17,7 +17,7 @@ import 'package:green3neo/interface/database_api/api.dart';
 import 'package:green3neo/interface/sepa_api/api.dart';
 import 'package:injectable/injectable.dart';
 
-part 'loaded_profile.freezed.dart';
+part 'loaded_profile_manager.freezed.dart';
 
 @Freezed()
 class LoadedProfileManager with _$LoadedProfileManager {

@@ -12,7 +12,7 @@ import 'package:green3neo/components/form_fields/message_id_field.dart';
 import 'package:green3neo/components/form_fields/purpose_field.dart';
 import 'package:green3neo/features/feature_registration.dart';
 import 'package:green3neo/features/frontend_feature.dart';
-import 'package:green3neo/features/loaded_profile.dart';
+import 'package:green3neo/features/loaded_profile_manager.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/backend_api/api/paths.dart';
 import 'package:green3neo/interface/database_api/api/models.dart';
