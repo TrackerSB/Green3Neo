@@ -56,7 +56,7 @@ jobs:
         uses: codecov/codecov-action@v5
         with:
           files: backend/target/llvm-cov/lcov.info
-          flags: backend,backend-${{ matrix.db-protocol }}-${{ matrix.over-ssh }}
+          flags: backend-${{ matrix.db-protocol }}-${{ matrix.over-ssh }}
           name: backend-${{ matrix.db-protocol }}-${{ matrix.over-ssh }}
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
