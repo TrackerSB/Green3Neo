@@ -9,7 +9,7 @@ use log::warn;
 use serde::{Deserialize, Serialize};
 
 use crate::api::feature::{ALWAYS_ON_FEATURES, Feature, get_feature_description};
-use crate::api::profile::{load_profile_from_path, normalize_features, save_profile_to_path};
+use crate::profile::{load_profile_from_path, normalize_features, save_profile_to_path};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -26,7 +26,7 @@ fn get_system_profile_config_path() -> PathBuf {
         .with_extension(SYSTEM_PROFILE_CONFIG_FILE_FORMAT.file_extensions()[0])
 }
 
-pub fn load_system_profile() -> Option<SystemProfile> {
+pub(crate) fn load_system_profile() -> Option<SystemProfile> {
     load_system_profile_from_path(&get_system_profile_config_path())
 }
 
@@ -46,7 +46,7 @@ fn load_system_profile_from_path(config_save_path: &Path) -> Option<SystemProfil
     Some(profile)
 }
 
-pub fn save_system_profile(profile: SystemProfile) {
+pub(crate) fn save_system_profile(profile: SystemProfile) {
     save_system_profile_to_path(profile, &get_system_profile_config_path());
 }
 

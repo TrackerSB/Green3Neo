@@ -4,13 +4,11 @@ use std::{
     path::Path,
 };
 
-use flutter_rust_bridge::frb;
 use log::warn;
 use serde::{Serialize, de::DeserializeOwned};
 
 use crate::api::feature::{Feature, get_feature_description};
 
-#[frb(ignore)]
 pub fn load_profile_from_path<T: DeserializeOwned>(
     config_save_path: &Path,
     profile_name: &str,
@@ -39,7 +37,6 @@ pub fn load_profile_from_path<T: DeserializeOwned>(
     Some(deserialized_profile.unwrap())
 }
 
-#[frb(ignore)]
 pub fn save_profile_to_path<T: Serialize + std::fmt::Debug>(
     profile: T,
     config_save_path: &Path,
@@ -67,7 +64,6 @@ pub fn save_profile_to_path<T: Serialize + std::fmt::Debug>(
     }
 }
 
-#[frb(ignore)]
 pub fn normalize_features(
     features: &mut HashSet<Feature>,
     always_on_features: &HashSet<Feature>,

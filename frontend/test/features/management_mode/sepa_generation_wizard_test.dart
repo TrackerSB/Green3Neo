@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:green3neo/features/loaded_profile.dart';
 import 'package:green3neo/features/management_mode/sepa_management/sepa_generation_wizard.dart';
-import 'package:green3neo/interface/backend_api/api/user_profile.dart';
+import 'package:green3neo/interface/backend_api/api/feature.dart';
+import 'package:green3neo/interface/backend_api/api/profile_manager.dart';
 import 'package:green3neo/interface/backend_api/frb_generated.dart'
     as backend_api;
 import 'package:green3neo/interface/database_api/api/models.dart';
@@ -16,7 +17,7 @@ import 'package:green3neo/localizer.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakeBackendApi implements backend_api.RustLibApi {
-  UserProfile? savedProfile;
+  ProfileManager? savedProfile;
   Object? downloadDirectoryError;
 
   @override
@@ -28,7 +29,9 @@ class _FakeBackendApi implements backend_api.RustLibApi {
   }
 
   @override
-  Future<void> crateApiUserProfileSaveUserProfile({required UserProfile profile}) async {
+  Future<void> crateApiFeatureSaveProfileManager({
+    required ProfileManager profile,
+  }) async {
     savedProfile = profile;
   }
 
@@ -248,10 +251,13 @@ void main() {
       _sepaApi.generatedTransactions!.single.debitor.mandate.id.value,
       member.membershipId.toString(),
     );
-    expect(_backendApi.savedProfile?.creditor?.name.value, "New creditor");
-    expect(_backendApi.savedProfile?.creditor?.id.value, "NEW-ID");
     expect(
-      _backendApi.savedProfile?.creditor?.iban.value,
+      _backendApi.savedProfile?.userProfile.creditor?.name.value,
+      "New creditor",
+    );
+    expect(_backendApi.savedProfile?.userProfile.creditor?.id.value, "NEW-ID");
+    expect(
+      _backendApi.savedProfile?.userProfile.creditor?.iban.value,
       "DE02120300000000202051",
     );
     expect(find.text("Open wizard"), findsOneWidget);
@@ -286,7 +292,7 @@ void main() {
       _sepaApi.generatedTransactions?.single.purpose.value,
       "Cafe contribution",
     );
-    expect(_backendApi.savedProfile?.creditor?.name.value, "Café");
+    expect(_backendApi.savedProfile?.userProfile.creditor?.name.value, "Café");
   });
 
   testWidgets("handle a download directory lookup failure", (tester) async {

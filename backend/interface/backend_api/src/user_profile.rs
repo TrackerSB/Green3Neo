@@ -11,7 +11,7 @@ use sepa_types::creditor::Creditor;
 use serde::{Deserialize, Serialize};
 
 use crate::api::feature::Feature;
-use crate::api::profile::{load_profile_from_path, normalize_features, save_profile_to_path};
+use crate::profile::{load_profile_from_path, normalize_features, save_profile_to_path};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -30,7 +30,7 @@ fn get_user_profile_config_path() -> PathBuf {
         .with_extension(PROFILE_CONFIG_FILE_FORMAT.file_extensions()[0])
 }
 
-pub fn load_user_profile() -> Option<UserProfile> {
+pub(crate) fn load_user_profile() -> Option<UserProfile> {
     load_user_profile_from_path(&get_user_profile_config_path())
 }
 
@@ -49,7 +49,7 @@ fn load_user_profile_from_path(config_save_path: &Path) -> Option<UserProfile> {
     Some(profile)
 }
 
-pub fn save_user_profile(profile: UserProfile) {
+pub(crate) fn save_user_profile(profile: UserProfile) {
     save_user_profile_to_path(profile, &get_user_profile_config_path());
 }
 

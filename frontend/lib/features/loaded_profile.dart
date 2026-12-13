@@ -8,7 +8,10 @@ import 'package:green3neo/features/feature_registration.dart';
 import 'package:green3neo/features/frontend_feature.dart';
 import 'package:green3neo/interface/backend_api/api.dart' as backend_api;
 import 'package:green3neo/interface/backend_api/api/feature.dart';
-import 'package:green3neo/interface/backend_api/api/user_profile.dart';
+import 'package:green3neo/interface/backend_api/api/profile_manager.dart';
+import 'package:green3neo/interface/backend_api/system_profile.dart';
+import 'package:green3neo/interface/backend_api/user_profile.dart';
+import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/database_api/api.dart';
 import 'package:green3neo/interface/sepa_api/api.dart';
 import 'package:injectable/injectable.dart';
@@ -26,12 +29,16 @@ class LoadedProfile with _$LoadedProfile {
   @override
   // ignore: override_on_non_overriding_member
   Set<Feature> features;
+  @override
+  // ignore: override_on_non_overriding_member
+  Set<Feature> systemFeatures;
 
   @visibleForTesting
   LoadedProfile.create({
     this.creditor,
     this.connection,
     this.features = const {},
+    this.systemFeatures = const {},
   });
 
   Future<void> save() async {
@@ -56,11 +63,14 @@ class LoadedProfile with _$LoadedProfile {
             name: connection!.name,
           );
 
-    await saveUserProfile(
-      profile: UserProfile(
-        creditor: mirroredCreditor,
-        connection: mirroredConnection,
-        features: features,
+    await saveProfileManager(
+      profile: ProfileManager(
+        userProfile: UserProfile(
+          creditor: mirroredCreditor,
+          connection: mirroredConnection,
+          features: features,
+        ),
+        systemProfile: SystemProfile(features: systemFeatures),
       ),
     );
 
@@ -76,12 +86,13 @@ class LoadedProfileFeature extends FrontendFeature {
   void registerUnconditionally() {
     final getIt = GetIt.instance;
     getIt.registerLazySingletonAsync<LoadedProfile>(() async {
-      return await loadUserProfile().then((UserProfile? profile) {
+      return await loadProfileManager().then((ProfileManager? profile) {
         if (profile == null) {
           return LoadedProfile.create();
         }
 
-        final backend_api.Creditor? mirroredCreditor = profile.creditor;
+        final backend_api.Creditor? mirroredCreditor =
+            profile.userProfile.creditor;
 
         final Creditor? creditor = (mirroredCreditor == null)
             ? null
@@ -92,7 +103,7 @@ class LoadedProfileFeature extends FrontendFeature {
               );
 
         final backend_api.ConnectionDescription? mirroredConnection =
-            profile.connection;
+            profile.userProfile.connection;
 
         final backend_api.SshTunnelDescription? mirroredSshTunnel =
             (mirroredConnection == null) ? null : mirroredConnection.sshTunnel;
@@ -122,7 +133,8 @@ class LoadedProfileFeature extends FrontendFeature {
         return LoadedProfile.create(
           creditor: creditor,
           connection: connection,
-          features: profile.features,
+          systemFeatures: profile.systemProfile.features,
+          features: profile.userProfile.features,
         );
       });
     });
