@@ -13,7 +13,8 @@ class PurposeField extends AsyncValidatedTextField {
           labelText: Localizer.instance.text((l) => l.purpose),
         ),
         validator: (value) => isValidPurpose(value: value),
-        inputTransformer: (value) => transliterate(value: value),
+        inputTransformer: (value, locale) =>
+            transliterate(value: value, locale: locale),
         invalidMessage: () => Localizer.instance.text((l) => l.invalidPurpose),
         valueTransformer: (String? value) {
           return (value == null) ? null : Purpose(value: value);
