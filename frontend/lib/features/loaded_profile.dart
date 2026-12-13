@@ -21,6 +21,10 @@ part 'loaded_profile.freezed.dart';
 
 @Freezed()
 class LoadedProfileManager with _$LoadedProfileManager {
+  /* FIXME How to solve the problem of differing API types?
+   * UserProfile.connection --> backend_api.ConnectionDescription, but
+   * profileManager.databaseConnection --> database_api.ConnectionDescription
+   */
   @override
   // ignore: override_on_non_overriding_member
   backend_api.UserProfile userProfile;
