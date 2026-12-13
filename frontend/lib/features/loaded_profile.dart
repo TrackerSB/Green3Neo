@@ -8,7 +8,7 @@ import 'package:green3neo/features/feature_registration.dart';
 import 'package:green3neo/features/frontend_feature.dart';
 import 'package:green3neo/interface/backend_api/api.dart' as backend_api;
 import 'package:green3neo/interface/backend_api/api/feature.dart';
-import 'package:green3neo/interface/backend_api/api/profile.dart';
+import 'package:green3neo/interface/backend_api/api/user_profile.dart';
 import 'package:green3neo/interface/database_api/api.dart';
 import 'package:green3neo/interface/sepa_api/api.dart';
 import 'package:injectable/injectable.dart';
@@ -56,8 +56,8 @@ class LoadedProfile with _$LoadedProfile {
             name: connection!.name,
           );
 
-    await saveProfile(
-      profile: Profile(
+    await saveUserProfile(
+      profile: UserProfile(
         creditor: mirroredCreditor,
         connection: mirroredConnection,
         features: features,
@@ -76,7 +76,7 @@ class LoadedProfileFeature extends FrontendFeature {
   void registerUnconditionally() {
     final getIt = GetIt.instance;
     getIt.registerLazySingletonAsync<LoadedProfile>(() async {
-      return await loadProfile().then((Profile? profile) {
+      return await loadUserProfile().then((UserProfile? profile) {
         if (profile == null) {
           return LoadedProfile.create();
         }

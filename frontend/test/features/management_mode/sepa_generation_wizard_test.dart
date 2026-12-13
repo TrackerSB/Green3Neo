@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:green3neo/features/loaded_profile.dart';
 import 'package:green3neo/features/management_mode/sepa_management/sepa_generation_wizard.dart';
-import 'package:green3neo/interface/backend_api/api/profile.dart';
+import 'package:green3neo/interface/backend_api/api/user_profile.dart';
 import 'package:green3neo/interface/backend_api/frb_generated.dart'
     as backend_api;
 import 'package:green3neo/interface/database_api/api/models.dart';
@@ -16,7 +16,7 @@ import 'package:green3neo/localizer.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakeBackendApi implements backend_api.RustLibApi {
-  Profile? savedProfile;
+  UserProfile? savedProfile;
   Object? downloadDirectoryError;
 
   @override
@@ -28,7 +28,7 @@ class _FakeBackendApi implements backend_api.RustLibApi {
   }
 
   @override
-  Future<void> crateApiProfileSaveProfile({required Profile profile}) async {
+  Future<void> crateApiUserProfileSaveUserProfile({required UserProfile profile}) async {
     savedProfile = profile;
   }
 

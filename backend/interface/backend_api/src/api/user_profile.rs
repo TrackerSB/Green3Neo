@@ -15,7 +15,7 @@ use crate::api::feature::{ALWAYS_ON_FEATURES, Feature, get_feature_description};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Profile {
+pub struct UserProfile {
     pub creditor: Option<Creditor>,
     pub connection: Option<ConnectionDescription>,
     // FIXME Separate system features from profile features
@@ -25,17 +25,17 @@ pub struct Profile {
 static PROFILE_CONFIG_FILE_STEM: &str = "profile";
 static PROFILE_CONFIG_FILE_FORMAT: FileFormat = FileFormat::Toml;
 
-fn get_profile_config_path() -> PathBuf {
+fn get_user_profile_config_path() -> PathBuf {
     get_user_config_dir()
         .join(PROFILE_CONFIG_FILE_STEM)
         .with_extension(PROFILE_CONFIG_FILE_FORMAT.file_extensions()[0])
 }
 
-pub fn load_profile() -> Option<Profile> {
-    load_profile_from_path(&get_profile_config_path())
+pub fn load_user_profile() -> Option<UserProfile> {
+    load_user_profile_from_path(&get_user_profile_config_path())
 }
 
-fn load_profile_from_path(config_save_path: &Path) -> Option<Profile> {
+fn load_user_profile_from_path(config_save_path: &Path) -> Option<UserProfile> {
     let serialized_profile = fs::read_to_string(config_save_path);
 
     if serialized_profile.is_err() {
@@ -58,7 +58,7 @@ fn load_profile_from_path(config_save_path: &Path) -> Option<Profile> {
         return None;
     }
 
-    let mut profile: Profile = deserialized_profile.unwrap();
+    let mut profile: UserProfile = deserialized_profile.unwrap();
     let added_features = add_missing_required_features(&mut profile);
     if !added_features.is_empty() {
         warn!(
@@ -70,7 +70,7 @@ fn load_profile_from_path(config_save_path: &Path) -> Option<Profile> {
     Some(profile)
 }
 
-fn add_missing_required_features(profile: &mut Profile) -> HashSet<Feature> {
+fn add_missing_required_features(profile: &mut UserProfile) -> HashSet<Feature> {
     let mut added_features = HashSet::new();
     for feature in ALWAYS_ON_FEATURES.iter() {
         if profile.features.insert(feature.clone()) {
@@ -91,11 +91,11 @@ fn add_missing_required_features(profile: &mut Profile) -> HashSet<Feature> {
     added_features
 }
 
-pub fn save_profile(profile: Profile) {
-    save_profile_to_path(profile, &get_profile_config_path());
+pub fn save_user_profile(profile: UserProfile) {
+    save_user_profile_to_path(profile, &get_user_profile_config_path());
 }
 
-fn save_profile_to_path(profile: Profile, config_save_path: &Path) {
+fn save_user_profile_to_path(profile: UserProfile, config_save_path: &Path) {
     let serialized_profile = toml::to_string_pretty(&profile);
 
     if serialized_profile.is_err() {
@@ -127,7 +127,9 @@ mod tests {
         sync::atomic::{AtomicUsize, Ordering},
     };
 
-    use super::{Profile, load_profile_from_path, save_profile_to_path};
+    use super::{
+        UserProfile, load_user_profile_from_path, save_user_profile_to_path,
+    };
     use crate::api::feature::{ALWAYS_ON_FEATURES, Feature};
 
     struct TestProfilePath {
@@ -158,13 +160,14 @@ mod tests {
     #[test]
     fn saved_profile_can_be_loaded_with_its_features() {
         let test_file = TestProfilePath::new();
-        let profile = Profile {
+        let profile = UserProfile {
             features: HashSet::from([Feature::MemberView]),
-            ..Profile::default()
+            ..UserProfile::default()
         };
 
-        save_profile_to_path(profile, &test_file.path);
-        let loaded_profile = load_profile_from_path(&test_file.path).expect("load saved profile");
+        save_user_profile_to_path(profile, &test_file.path);
+        let loaded_profile =
+            load_user_profile_from_path(&test_file.path).expect("load saved profile");
 
         assert!(loaded_profile.features.contains(&Feature::MemberView));
         for feature in ALWAYS_ON_FEATURES.iter() {
@@ -176,7 +179,7 @@ mod tests {
     fn loading_a_missing_profile_returns_none() {
         let test_file = TestProfilePath::new();
 
-        assert!(load_profile_from_path(&test_file.path).is_none());
+        assert!(load_user_profile_from_path(&test_file.path).is_none());
     }
 
     #[test]
@@ -184,7 +187,7 @@ mod tests {
         let test_file = TestProfilePath::new();
         fs::write(&test_file.path, "features = [").expect("write invalid profile");
 
-        assert!(load_profile_from_path(&test_file.path).is_none());
+        assert!(load_user_profile_from_path(&test_file.path).is_none());
     }
 
     #[test]
@@ -192,7 +195,7 @@ mod tests {
         let test_file = TestProfilePath::new();
         fs::write(&test_file.path, "features = 'not a list'").expect("write invalid profile");
 
-        assert!(load_profile_from_path(&test_file.path).is_none());
+        assert!(load_user_profile_from_path(&test_file.path).is_none());
     }
 
     #[test]
@@ -201,7 +204,7 @@ mod tests {
         fs::write(&test_file.path, "").expect("write empty profile");
 
         let loaded_profile =
-            load_profile_from_path(&test_file.path).expect("load profile with missing entries");
+            load_user_profile_from_path(&test_file.path).expect("load profile with missing entries");
 
         assert!(loaded_profile.creditor.is_none());
         assert!(loaded_profile.connection.is_none());
@@ -220,7 +223,7 @@ mod tests {
         )
         .expect("write profile with missing feature dependencies");
 
-        let loaded_profile = load_profile_from_path(&test_file.path)
+        let loaded_profile = load_user_profile_from_path(&test_file.path)
             .expect("load profile with missing dependencies");
 
         assert!(
