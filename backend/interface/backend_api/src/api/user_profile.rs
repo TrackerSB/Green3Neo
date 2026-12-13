@@ -1,6 +1,5 @@
 use std::{
-    collections::{HashSet, VecDeque},
-    fs,
+    collections::HashSet,
     path::{Path, PathBuf},
 };
 
@@ -11,14 +10,14 @@ use log::warn;
 use sepa_types::creditor::Creditor;
 use serde::{Deserialize, Serialize};
 
-use crate::api::feature::{ALWAYS_ON_FEATURES, Feature, get_feature_description};
+use crate::api::feature::Feature;
+use crate::api::profile::{load_profile_from_path, normalize_features, save_profile_to_path};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UserProfile {
     pub creditor: Option<Creditor>,
     pub connection: Option<ConnectionDescription>,
-    // FIXME Separate system features from profile features
     pub features: HashSet<Feature>,
 }
 
@@ -36,30 +35,10 @@ pub fn load_user_profile() -> Option<UserProfile> {
 }
 
 fn load_user_profile_from_path(config_save_path: &Path) -> Option<UserProfile> {
-    let serialized_profile = fs::read_to_string(config_save_path);
-
-    if serialized_profile.is_err() {
-        warn!(
-            "Could not read '{}' due to '{}'",
-            config_save_path.display(),
-            serialized_profile.err().unwrap()
-        );
-        return None;
-    }
-
-    let deserialized_profile = toml::from_str(serialized_profile.as_ref().unwrap());
-
-    if deserialized_profile.is_err() {
-        warn!(
-            "Could not deserialize profile from string '{}' due to '{}'",
-            serialized_profile.unwrap(),
-            deserialized_profile.err().unwrap()
-        );
-        return None;
-    }
-
-    let mut profile: UserProfile = deserialized_profile.unwrap();
-    let added_features = add_missing_required_features(&mut profile);
+    let mut profile: UserProfile = load_profile_from_path(config_save_path, "profile")?;
+    let added_features = normalize_features(&mut profile.features, &HashSet::new(), |feature| {
+        !crate::api::feature::get_feature_description(feature.clone()).is_system_feature
+    });
     if !added_features.is_empty() {
         warn!(
             "Added required profile features {:?} while loading profile",
@@ -70,52 +49,12 @@ fn load_user_profile_from_path(config_save_path: &Path) -> Option<UserProfile> {
     Some(profile)
 }
 
-fn add_missing_required_features(profile: &mut UserProfile) -> HashSet<Feature> {
-    let mut added_features = HashSet::new();
-    for feature in ALWAYS_ON_FEATURES.iter() {
-        if profile.features.insert(feature.clone()) {
-            added_features.insert(feature.clone());
-        }
-    }
-
-    let mut features_to_check: VecDeque<_> = profile.features.iter().cloned().collect();
-    while let Some(feature) = features_to_check.pop_front() {
-        for dependency in get_feature_description(feature).dependencies {
-            if profile.features.insert(dependency.clone()) {
-                added_features.insert(dependency.clone());
-                features_to_check.push_back(dependency);
-            }
-        }
-    }
-
-    added_features
-}
-
 pub fn save_user_profile(profile: UserProfile) {
     save_user_profile_to_path(profile, &get_user_profile_config_path());
 }
 
 fn save_user_profile_to_path(profile: UserProfile, config_save_path: &Path) {
-    let serialized_profile = toml::to_string_pretty(&profile);
-
-    if serialized_profile.is_err() {
-        warn!(
-            "Could not serialize profile '{:?}' due to '{}'",
-            profile,
-            serialized_profile.err().unwrap()
-        );
-        return;
-    }
-
-    let write_result = fs::write(config_save_path, serialized_profile.as_ref().unwrap());
-
-    if write_result.is_err() {
-        warn!(
-            "Could not write serialized profile '{}' to file '{}'",
-            serialized_profile.unwrap(),
-            config_save_path.display()
-        );
-    }
+    save_profile_to_path(profile, config_save_path, "profile");
 }
 
 #[cfg(test)]
@@ -127,10 +66,8 @@ mod tests {
         sync::atomic::{AtomicUsize, Ordering},
     };
 
-    use super::{
-        UserProfile, load_user_profile_from_path, save_user_profile_to_path,
-    };
-    use crate::api::feature::{ALWAYS_ON_FEATURES, Feature};
+    use super::{UserProfile, load_user_profile_from_path, save_user_profile_to_path};
+    use crate::api::feature::Feature;
 
     struct TestProfilePath {
         path: PathBuf,
@@ -158,7 +95,7 @@ mod tests {
     }
 
     #[test]
-    fn saved_profile_can_be_loaded_with_its_features() {
+    fn saved_profile_can_be_loaded() {
         let test_file = TestProfilePath::new();
         let profile = UserProfile {
             features: HashSet::from([Feature::MemberView]),
@@ -169,10 +106,9 @@ mod tests {
         let loaded_profile =
             load_user_profile_from_path(&test_file.path).expect("load saved profile");
 
+        assert!(loaded_profile.creditor.is_none());
+        assert!(loaded_profile.connection.is_none());
         assert!(loaded_profile.features.contains(&Feature::MemberView));
-        for feature in ALWAYS_ON_FEATURES.iter() {
-            assert!(loaded_profile.features.contains(feature));
-        }
     }
 
     #[test]
@@ -185,7 +121,7 @@ mod tests {
     #[test]
     fn loading_malformed_toml_returns_none() {
         let test_file = TestProfilePath::new();
-        fs::write(&test_file.path, "features = [").expect("write invalid profile");
+        fs::write(&test_file.path, "creditor =").expect("write invalid profile");
 
         assert!(load_user_profile_from_path(&test_file.path).is_none());
     }
@@ -193,7 +129,7 @@ mod tests {
     #[test]
     fn loading_a_profile_with_an_invalid_field_type_returns_none() {
         let test_file = TestProfilePath::new();
-        fs::write(&test_file.path, "features = 'not a list'").expect("write invalid profile");
+        fs::write(&test_file.path, "creditor = 'not a creditor'").expect("write invalid profile");
 
         assert!(load_user_profile_from_path(&test_file.path).is_none());
     }
@@ -203,43 +139,10 @@ mod tests {
         let test_file = TestProfilePath::new();
         fs::write(&test_file.path, "").expect("write empty profile");
 
-        let loaded_profile =
-            load_user_profile_from_path(&test_file.path).expect("load profile with missing entries");
+        let loaded_profile = load_user_profile_from_path(&test_file.path)
+            .expect("load profile with missing entries");
 
         assert!(loaded_profile.creditor.is_none());
         assert!(loaded_profile.connection.is_none());
-        assert_eq!(loaded_profile.features.len(), ALWAYS_ON_FEATURES.len());
-        for feature in ALWAYS_ON_FEATURES.iter() {
-            assert!(loaded_profile.features.contains(feature));
-        }
-    }
-
-    #[test]
-    fn loading_a_profile_adds_feature_dependencies() {
-        let test_file = TestProfilePath::new();
-        fs::write(
-            &test_file.path,
-            "features = [\"SepaManagementMode\", \"SepaManagementMode\"]",
-        )
-        .expect("write profile with missing feature dependencies");
-
-        let loaded_profile = load_user_profile_from_path(&test_file.path)
-            .expect("load profile with missing dependencies");
-
-        assert!(
-            loaded_profile
-                .features
-                .contains(&Feature::SepaManagementMode)
-        );
-        assert!(loaded_profile.features.contains(&Feature::MemberView));
-        assert!(
-            loaded_profile
-                .features
-                .contains(&Feature::SepaGenerationWizard)
-        );
-        for feature in ALWAYS_ON_FEATURES.iter() {
-            assert!(loaded_profile.features.contains(feature));
-        }
-        assert_eq!(loaded_profile.features.len(), 5);
     }
 }
