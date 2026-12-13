@@ -79,8 +79,8 @@ void main() {
 
   test("register non-system features enabled in the profile", () async {
     _initializeFeatureRegistrationTest();
-    GetIt.instance.registerSingletonAsync<LoadedProfile>(
-      () async => LoadedProfile.create(features: {Feature.memberView}),
+    GetIt.instance.registerSingletonAsync<LoadedProfileManager>(
+      () async => LoadedProfileManager.create(features: {Feature.memberView}),
     );
     final feature = _TestFeature(Feature.memberView);
 
@@ -91,8 +91,8 @@ void main() {
 
   test("skip non-system features not enabled in the profile", () async {
     _initializeFeatureRegistrationTest();
-    GetIt.instance.registerSingletonAsync<LoadedProfile>(
-      () async => LoadedProfile.create(),
+    GetIt.instance.registerSingletonAsync<LoadedProfileManager>(
+      () async => LoadedProfileManager.create(),
     );
     final feature = _TestFeature(Feature.sepaManagementMode);
 

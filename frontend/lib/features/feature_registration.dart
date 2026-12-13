@@ -24,8 +24,9 @@ abstract mixin class FeatureRegistration {
         // FIXME Verify whether system feature is enabled
         registerUnconditionally();
         _registeredFeatures.add(feature);
-      } else if (getIt.isRegistered<LoadedProfile>()) {
-        final LoadedProfile profile = await getIt.getAsync<LoadedProfile>();
+      } else if (getIt.isRegistered<LoadedProfileManager>()) {
+        final LoadedProfileManager profile = await getIt
+            .getAsync<LoadedProfileManager>();
         if (profile.features.contains(feature)) {
           registerUnconditionally();
           _registeredFeatures.add(feature);

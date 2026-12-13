@@ -148,8 +148,8 @@ void main() {
     sepa_api.RustLib.initMock(api: _sepaApi);
     FilePickerPlatform.instance = _filePickerPlatform;
 
-    getIt.registerLazySingletonAsync<LoadedProfile>(
-      () async => LoadedProfile.create(
+    getIt.registerLazySingletonAsync<LoadedProfileManager>(
+      () async => LoadedProfileManager.create(
         creditor: const Creditor(
           name: Name(value: "Saved creditor"),
           id: CreditorID(value: "SAVED-ID"),

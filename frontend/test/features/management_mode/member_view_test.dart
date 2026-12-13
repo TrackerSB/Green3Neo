@@ -13,8 +13,8 @@ void main() {
     final getIt = GetIt.instance;
     await getIt.reset();
     addTearDown(getIt.reset);
-    getIt.registerSingletonAsync<LoadedProfile>(
-      () async => LoadedProfile.create(),
+    getIt.registerSingletonAsync<LoadedProfileManager>(
+      () async => LoadedProfileManager.create(),
     );
     initializeReflectable();
 

@@ -187,7 +187,8 @@ class SepaGenerationWizard extends StatelessWidget {
       }
 
       final getIt = GetIt.instance;
-      LoadedProfile profile = await getIt.getAsync<LoadedProfile>();
+      LoadedProfileManager profile = await getIt
+          .getAsync<LoadedProfileManager>();
 
       profile = profile.copyWith(
         creditor: Creditor(
@@ -213,7 +214,7 @@ class SepaGenerationWizard extends StatelessWidget {
     final creditorIdField = CreditorIdField();
 
     final getIt = GetIt.instance;
-    getIt.getAsync<LoadedProfile>().then((LoadedProfile profile) {
+    getIt.getAsync<LoadedProfileManager>().then((LoadedProfileManager profile) {
       final FormBuilderState? formState = _formKey.currentState;
       if (formState == null) {
         return;

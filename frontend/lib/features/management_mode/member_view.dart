@@ -44,7 +44,9 @@ class MemberView extends WatchingWidget {
 
   Future<bool> forceReloadDataFromDB() {
     final getIt = GetIt.instance;
-    return getIt.getAsync<LoadedProfile>().then((LoadedProfile profile) {
+    return getIt.getAsync<LoadedProfileManager>().then((
+      LoadedProfileManager profile,
+    ) {
       if (profile.connection == null) {
         _logger.severe("Cannot reload data without configured connection");
         return false;

@@ -11,7 +11,6 @@ import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/backend_api/api/profile_manager.dart';
 import 'package:green3neo/interface/backend_api/system_profile.dart';
 import 'package:green3neo/interface/backend_api/user_profile.dart';
-import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/database_api/api.dart';
 import 'package:green3neo/interface/sepa_api/api.dart';
 import 'package:injectable/injectable.dart';
@@ -19,7 +18,7 @@ import 'package:injectable/injectable.dart';
 part 'loaded_profile.freezed.dart';
 
 @Freezed()
-class LoadedProfile with _$LoadedProfile {
+class LoadedProfileManager with _$LoadedProfileManager {
   @override
   // ignore: override_on_non_overriding_member
   Creditor? creditor;
@@ -34,7 +33,7 @@ class LoadedProfile with _$LoadedProfile {
   Set<Feature> systemFeatures;
 
   @visibleForTesting
-  LoadedProfile.create({
+  LoadedProfileManager.create({
     this.creditor,
     this.connection,
     this.features = const {},
@@ -75,20 +74,20 @@ class LoadedProfile with _$LoadedProfile {
     );
 
     final getIt = GetIt.instance;
-    getIt.resetLazySingleton<LoadedProfile>();
+    getIt.resetLazySingleton<LoadedProfileManager>();
   }
 }
 
-@Named("loadedProfileFeature")
+@Named("loadedProfileManagerFeature")
 @Singleton(as: FeatureRegistration)
 class LoadedProfileFeature extends FrontendFeature {
   @override
   void registerUnconditionally() {
     final getIt = GetIt.instance;
-    getIt.registerLazySingletonAsync<LoadedProfile>(() async {
+    getIt.registerLazySingletonAsync<LoadedProfileManager>(() async {
       return await loadProfileManager().then((ProfileManager? profile) {
         if (profile == null) {
-          return LoadedProfile.create();
+          return LoadedProfileManager.create();
         }
 
         final backend_api.Creditor? mirroredCreditor =
@@ -130,7 +129,7 @@ class LoadedProfileFeature extends FrontendFeature {
                 sshTunnel: sshTunnel,
               );
 
-        return LoadedProfile.create(
+        return LoadedProfileManager.create(
           creditor: creditor,
           connection: connection,
           systemFeatures: profile.systemProfile.features,

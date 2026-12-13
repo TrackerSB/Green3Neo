@@ -274,7 +274,7 @@ class _FeatureSettingsView extends StatelessWidget {
 
 class PreloadingData {
   Map<Feature, FeatureDescription>? descriptions;
-  LoadedProfile? profile;
+  LoadedProfileManager? profile;
 
   PreloadingData.create({required this.descriptions, required this.profile});
 }
@@ -290,7 +290,7 @@ class FeatureSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    LoadedProfile? currentChangedProfile;
+    LoadedProfileManager? currentChangedProfile;
     Map<Feature, _ProfileFeatureState>? profileFeatureStates;
 
     return Scaffold(
@@ -376,14 +376,16 @@ class FeatureSettings extends WidgetFeature {
     final getIt = GetIt.instance;
     instance ??= FeatureSettingsPage.create(
       preloadingDataLoader:
-          Future.wait([_loadDescriptions(), getIt.getAsync<LoadedProfile>()])
-              .then((List<Object> values) async {
-                return PreloadingData.create(
-                  descriptions:
-                      values.elementAt(0) as Map<Feature, FeatureDescription>,
-                  profile: values.elementAt(1) as LoadedProfile,
-                );
-              }),
+          Future.wait([
+            _loadDescriptions(),
+            getIt.getAsync<LoadedProfileManager>(),
+          ]).then((List<Object> values) async {
+            return PreloadingData.create(
+              descriptions:
+                  values.elementAt(0) as Map<Feature, FeatureDescription>,
+              profile: values.elementAt(1) as LoadedProfileManager,
+            );
+          }),
     );
     return instance!;
   }

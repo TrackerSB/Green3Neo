@@ -11,7 +11,9 @@ Future<void> pumpFeatureView(
   Set<Feature> enabledFeatures,
 ) async {
   final loader = Future<PreloadingData>.sync(() {
-    final loadedProfile = LoadedProfile.create(features: enabledFeatures);
+    final loadedProfile = LoadedProfileManager.create(
+      features: enabledFeatures,
+    );
     final data = PreloadingData.create(
       descriptions: descriptions,
       profile: loadedProfile,
