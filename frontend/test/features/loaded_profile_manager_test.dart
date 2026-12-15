@@ -50,67 +50,69 @@ void main() {
   test('converts optional database connections and SSH tunnels', () {
     expect(LoadedProfileManager.create().databaseConnection, isNull);
 
-    final withoutTunnel = LoadedProfileManager.create(
-      userProfile: backend_profiles.UserProfile(
-        connection: const backend_api.ConnectionDescription(
-          backend: backend_api.DatabaseBackend.mySql,
+    for (final backend in backend_api.DatabaseBackend.values) {
+      final withoutTunnel = LoadedProfileManager.create(
+        userProfile: backend_profiles.UserProfile(
+          connection: backend_api.ConnectionDescription(
+            backend: backend,
+            host: 'db.example',
+            port: 3306,
+            user: 'user',
+            password: 'secret',
+            name: 'green3neo',
+          ),
+          features: {},
+        ),
+      );
+      expect(
+        withoutTunnel.databaseConnection,
+        database_api.ConnectionDescription(
+          backend: database_api.DatabaseBackend.values[backend.index],
           host: 'db.example',
           port: 3306,
           user: 'user',
           password: 'secret',
           name: 'green3neo',
         ),
-        features: {},
-      ),
-    );
-    expect(
-      withoutTunnel.databaseConnection,
-      const database_api.ConnectionDescription(
-        backend: database_api.DatabaseBackend.mySql,
-        host: 'db.example',
-        port: 3306,
-        user: 'user',
-        password: 'secret',
-        name: 'green3neo',
-      ),
-    );
+      );
 
-    final withTunnel = LoadedProfileManager.create(
-      userProfile: backend_profiles.UserProfile(
-        connection: const backend_api.ConnectionDescription(
-          backend: backend_api.DatabaseBackend.postgreSql,
+      final withTunnel = LoadedProfileManager.create(
+        userProfile: backend_profiles.UserProfile(
+          connection: backend_api.ConnectionDescription(
+            backend: backend,
+            host: 'db.internal',
+            port: 5432,
+            user: 'db-user',
+            password: 'db-password',
+            name: 'green3neo',
+            sshTunnel: const backend_api.SshTunnelDescription(
+              username: 'ssh-user',
+              password: 'ssh-password',
+              host: 'bastion.example',
+              port: 22,
+            ),
+          ),
+          features: {},
+        ),
+      );
+      expect(
+        withTunnel.databaseConnection,
+        database_api.ConnectionDescription(
+          backend: database_api.DatabaseBackend.values[backend.index],
           host: 'db.internal',
           port: 5432,
           user: 'db-user',
           password: 'db-password',
           name: 'green3neo',
-          sshTunnel: backend_api.SshTunnelDescription(
+          sshTunnel: const database_api.SshTunnelDescription(
             username: 'ssh-user',
             password: 'ssh-password',
             host: 'bastion.example',
             port: 22,
           ),
         ),
-        features: {},
-      ),
-    );
-    expect(
-      withTunnel.databaseConnection,
-      const database_api.ConnectionDescription(
-        backend: database_api.DatabaseBackend.postgreSql,
-        host: 'db.internal',
-        port: 5432,
-        user: 'db-user',
-        password: 'db-password',
-        name: 'green3neo',
-        sshTunnel: database_api.SshTunnelDescription(
-          username: 'ssh-user',
-          password: 'ssh-password',
-          host: 'bastion.example',
-          port: 22,
-        ),
-      ),
-    );
+      );
+    }
   });
 
   test('uses empty profiles when the backend has no saved profile', () async {
@@ -147,8 +149,8 @@ void main() {
   test(
     'updates creditor while preserving connection and feature selections',
     () {
-      final connection = const backend_api.ConnectionDescription(
-        backend: backend_api.DatabaseBackend.postgreSql,
+      final connection = backend_api.ConnectionDescription(
+        backend: backend_api.DatabaseBackend.values.first,
         host: 'db.example',
         port: 5432,
         user: 'db-user',
