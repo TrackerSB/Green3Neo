@@ -20,17 +20,13 @@ pub struct SystemProfile {
 static SYSTEM_PROFILE_CONFIG_FILE_STEM: &str = "system_profile";
 static SYSTEM_PROFILE_CONFIG_FILE_FORMAT: FileFormat = FileFormat::Toml;
 
-fn get_system_profile_config_path() -> PathBuf {
+pub(crate) fn get_system_profile_config_path() -> PathBuf {
     get_user_config_dir()
         .join(SYSTEM_PROFILE_CONFIG_FILE_STEM)
         .with_extension(SYSTEM_PROFILE_CONFIG_FILE_FORMAT.file_extensions()[0])
 }
 
-pub(crate) fn load_system_profile() -> Option<SystemProfile> {
-    load_system_profile_from_path(&get_system_profile_config_path())
-}
-
-fn load_system_profile_from_path(config_save_path: &Path) -> Option<SystemProfile> {
+pub(crate) fn load_system_profile_from_path(config_save_path: &Path) -> Option<SystemProfile> {
     let mut profile: SystemProfile = load_profile_from_path(config_save_path, "system profile")?;
     let added_features =
         normalize_features(&mut profile.features, &ALWAYS_ON_FEATURES, |feature| {
@@ -46,11 +42,7 @@ fn load_system_profile_from_path(config_save_path: &Path) -> Option<SystemProfil
     Some(profile)
 }
 
-pub(crate) fn save_system_profile(profile: SystemProfile) {
-    save_system_profile_to_path(profile, &get_system_profile_config_path());
-}
-
-fn save_system_profile_to_path(profile: SystemProfile, config_save_path: &Path) {
+pub(crate) fn save_system_profile_to_path(profile: SystemProfile, config_save_path: &Path) {
     save_profile_to_path(profile, config_save_path, "system profile");
 }
 
@@ -128,6 +120,28 @@ mod tests {
         let loaded_profile =
             load_system_profile_from_path(&test_file.path).expect("load system profile");
 
+        assert!(!loaded_profile.features.contains(&Feature::MemberView));
+    }
+
+    #[test]
+    fn loading_a_system_profile_removes_profile_features_and_adds_dependencies() {
+        let test_file = TestSystemProfilePath::new();
+        fs::write(
+            &test_file.path,
+            r#"features = ["FeatureSettings", "SepaManagementMode"]"#,
+        )
+        .expect("write system profile with profile feature");
+
+        let loaded_profile =
+            load_system_profile_from_path(&test_file.path).expect("load system profile");
+
+        assert!(loaded_profile.features.contains(&Feature::FeatureSettings));
+        assert!(loaded_profile.features.contains(&Feature::Profiles));
+        assert!(
+            !loaded_profile
+                .features
+                .contains(&Feature::SepaManagementMode)
+        );
         assert!(!loaded_profile.features.contains(&Feature::MemberView));
     }
 }

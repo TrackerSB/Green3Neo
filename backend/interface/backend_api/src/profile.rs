@@ -98,3 +98,45 @@ pub fn normalize_features(
 
     added_features
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::normalize_features;
+    use crate::api::feature::Feature;
+
+    #[test]
+    fn normalization_filters_features_and_recursively_adds_allowed_dependencies() {
+        let mut features = HashSet::from([Feature::FeatureSettings, Feature::MemberManagementMode]);
+        let always_on_features = HashSet::from([Feature::MemberView]);
+
+        let added_features = normalize_features(&mut features, &always_on_features, |feature| {
+            *feature != Feature::FeatureSettings
+        });
+
+        assert_eq!(
+            features,
+            HashSet::from([
+                Feature::MemberManagementMode,
+                Feature::MemberView,
+                Feature::Profiles,
+            ])
+        );
+        assert_eq!(
+            added_features,
+            HashSet::from([Feature::MemberView, Feature::Profiles])
+        );
+    }
+
+    #[test]
+    fn normalization_does_not_add_disallowed_always_on_or_dependency_features() {
+        let mut features = HashSet::new();
+        let always_on_features = HashSet::from([Feature::FeatureSettings]);
+
+        let added_features = normalize_features(&mut features, &always_on_features, |_| false);
+
+        assert!(features.is_empty());
+        assert!(added_features.is_empty());
+    }
+}

@@ -8,8 +8,8 @@ mod json_field_conversion;
 mod orm_connection;
 #[allow(clippy::all)]
 mod schema;
-mod ssh_connection;
 mod sql_stringifier;
+mod ssh_connection;
 
 #[cfg(test)]
 mod test_database_common;

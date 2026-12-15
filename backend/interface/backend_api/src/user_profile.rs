@@ -24,17 +24,13 @@ pub struct UserProfile {
 static PROFILE_CONFIG_FILE_STEM: &str = "profile";
 static PROFILE_CONFIG_FILE_FORMAT: FileFormat = FileFormat::Toml;
 
-fn get_user_profile_config_path() -> PathBuf {
+pub(crate) fn get_user_profile_config_path() -> PathBuf {
     get_user_config_dir()
         .join(PROFILE_CONFIG_FILE_STEM)
         .with_extension(PROFILE_CONFIG_FILE_FORMAT.file_extensions()[0])
 }
 
-pub(crate) fn load_user_profile() -> Option<UserProfile> {
-    load_user_profile_from_path(&get_user_profile_config_path())
-}
-
-fn load_user_profile_from_path(config_save_path: &Path) -> Option<UserProfile> {
+pub(crate) fn load_user_profile_from_path(config_save_path: &Path) -> Option<UserProfile> {
     let mut profile: UserProfile = load_profile_from_path(config_save_path, "profile")?;
     let added_features = normalize_features(&mut profile.features, &HashSet::new(), |feature| {
         !crate::api::feature::get_feature_description(feature.clone()).is_system_feature
@@ -49,11 +45,7 @@ fn load_user_profile_from_path(config_save_path: &Path) -> Option<UserProfile> {
     Some(profile)
 }
 
-pub(crate) fn save_user_profile(profile: UserProfile) {
-    save_user_profile_to_path(profile, &get_user_profile_config_path());
-}
-
-fn save_user_profile_to_path(profile: UserProfile, config_save_path: &Path) {
+pub(crate) fn save_user_profile_to_path(profile: UserProfile, config_save_path: &Path) {
     save_profile_to_path(profile, config_save_path, "profile");
 }
 
@@ -144,5 +136,32 @@ mod tests {
 
         assert!(loaded_profile.creditor.is_none());
         assert!(loaded_profile.connection.is_none());
+    }
+
+    #[test]
+    fn loading_a_profile_adds_profile_dependencies_and_filters_system_features() {
+        let test_file = TestProfilePath::new();
+        fs::write(
+            &test_file.path,
+            r#"features = ["SepaManagementMode", "FeatureSettings"]"#,
+        )
+        .expect("write profile with dependencies and a system feature");
+
+        let loaded_profile =
+            load_user_profile_from_path(&test_file.path).expect("load user profile");
+
+        assert!(
+            loaded_profile
+                .features
+                .contains(&Feature::SepaManagementMode)
+        );
+        assert!(loaded_profile.features.contains(&Feature::MemberView));
+        assert!(
+            loaded_profile
+                .features
+                .contains(&Feature::SepaGenerationWizard)
+        );
+        assert!(!loaded_profile.features.contains(&Feature::FeatureSettings));
+        assert!(!loaded_profile.features.contains(&Feature::Profiles));
     }
 }
