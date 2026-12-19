@@ -7,9 +7,9 @@ use std::{
 use log::warn;
 use serde::{Serialize, de::DeserializeOwned};
 
-use crate::api::feature::{Feature, get_feature_description};
+use super::feature::{Feature, get_feature_description};
 
-pub fn load_profile_from_path<T: DeserializeOwned>(
+pub(super) fn load_profile_from_path<T: DeserializeOwned>(
     config_save_path: &Path,
     profile_name: &str,
 ) -> Option<T> {
@@ -37,7 +37,7 @@ pub fn load_profile_from_path<T: DeserializeOwned>(
     Some(deserialized_profile.unwrap())
 }
 
-pub fn save_profile_to_path<T: Serialize + std::fmt::Debug>(
+pub(super) fn save_profile_to_path<T: Serialize + std::fmt::Debug>(
     profile: T,
     config_save_path: &Path,
     profile_name: &str,
@@ -64,7 +64,7 @@ pub fn save_profile_to_path<T: Serialize + std::fmt::Debug>(
     }
 }
 
-pub(crate) fn normalize_profile_features(
+pub(super) fn normalize_profile_features(
     features: &mut HashSet<Feature>,
     always_on_features: &HashSet<Feature>,
     include_feature: impl Fn(&Feature) -> bool,
@@ -103,8 +103,8 @@ pub(crate) fn normalize_profile_features(
 mod tests {
     use std::collections::HashSet;
 
+    use super::super::feature::Feature;
     use super::normalize_profile_features;
-    use crate::api::feature::Feature;
 
     #[test]
     fn normalization_filters_features_and_recursively_adds_allowed_dependencies() {

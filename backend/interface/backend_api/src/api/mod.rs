@@ -4,6 +4,10 @@ pub mod logging;
 pub mod paths;
 pub mod profile_manager;
 
+mod profile;
+pub mod system_profile;
+pub mod user_profile;
+
 pub use database_types::connection_description::ConnectionDescription;
 pub use database_types::connection_description::DatabaseBackend;
 pub use database_types::connection_description::SshTunnelDescription;
@@ -12,6 +16,8 @@ pub use sepa_types::creditor::Creditor;
 pub use sepa_types::creditor_id::CreditorID;
 pub use sepa_types::iban::IBAN;
 pub use sepa_types::name::Name;
+pub use system_profile::SystemProfile;
+pub use user_profile::UserProfile;
 
 // FIXME These definitions are duplicates and collide with the definitions in database_api and sepa_api
 #[frb(mirror(DatabaseBackend))]

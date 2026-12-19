@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::{
+use super::{
     system_profile::{
         SystemProfile, get_system_profile_config_path, load_system_profile_from_path,
         save_system_profile_to_path,
@@ -66,8 +66,10 @@ mod tests {
         sync::atomic::{AtomicUsize, Ordering},
     };
 
+    use super::super::{
+        feature::Feature, system_profile::SystemProfile, user_profile::UserProfile,
+    };
     use super::{ProfileManager, load_profile_manager_from_paths, save_profile_manager_to_paths};
-    use crate::{api::feature::Feature, system_profile::SystemProfile, user_profile::UserProfile};
 
     struct TestProfilePaths {
         user: PathBuf,
