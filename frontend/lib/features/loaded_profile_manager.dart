@@ -36,9 +36,11 @@ class LoadedProfileManager with _$LoadedProfileManager {
   LoadedProfileManager.create({
     backend_api.UserProfile? userProfile,
     backend_api.SystemProfile? systemProfile,
-  }) : userProfile = userProfile ?? const backend_api.UserProfile(features: {}),
+  }) : userProfile =
+           userProfile ?? const backend_api.UserProfile(requestedFeatures: {}),
        systemProfile =
-           systemProfile ?? const backend_api.SystemProfile(features: {});
+           systemProfile ??
+           const backend_api.SystemProfile(requestedFeatures: {});
 
   ConnectionDescription? get databaseConnection {
     final backend_api.ConnectionDescription? connection =
@@ -88,7 +90,7 @@ class LoadedProfileManager with _$LoadedProfileManager {
         iban: backend_api.IBAN(value: creditor.iban.value),
       ),
       connection: userProfile.connection,
-      features: userProfile.features,
+      requestedFeatures: userProfile.requestedFeatures,
     );
   }
 

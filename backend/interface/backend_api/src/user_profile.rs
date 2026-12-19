@@ -18,12 +18,12 @@ use crate::profile::{load_profile_from_path, normalize_profile_features, save_pr
 pub struct UserProfile {
     pub creditor: Option<Creditor>,
     pub connection: Option<ConnectionDescription>,
-    pub features: HashSet<Feature>,
+    pub requested_features: HashSet<Feature>,
 }
 
 impl UserProfile {
     fn normalize_features(&mut self) -> HashSet<Feature> {
-        normalize_profile_features(&mut self.features, &HashSet::new(), |feature| {
+        normalize_profile_features(&mut self.requested_features, &HashSet::new(), |feature| {
             !crate::api::feature::get_feature_description(feature.clone()).is_system_feature
         })
     }
@@ -96,7 +96,7 @@ mod tests {
     fn saved_profile_can_be_loaded() {
         let test_file = TestProfilePath::new();
         let profile = UserProfile {
-            features: HashSet::from([Feature::MemberView]),
+            requested_features: HashSet::from([Feature::MemberView]),
             ..UserProfile::default()
         };
 
@@ -106,7 +106,11 @@ mod tests {
 
         assert!(loaded_profile.creditor.is_none());
         assert!(loaded_profile.connection.is_none());
-        assert!(loaded_profile.features.contains(&Feature::MemberView));
+        assert!(
+            loaded_profile
+                .requested_features
+                .contains(&Feature::MemberView)
+        );
     }
 
     #[test]
@@ -149,7 +153,7 @@ mod tests {
         let test_file = TestProfilePath::new();
         fs::write(
             &test_file.path,
-            r#"features = ["SepaManagementMode", "FeatureSettings"]"#,
+            r#"requested_features = ["SepaManagementMode", "FeatureSettings"]"#,
         )
         .expect("write profile with dependencies and a system feature");
 
@@ -158,16 +162,28 @@ mod tests {
 
         assert!(
             loaded_profile
-                .features
+                .requested_features
                 .contains(&Feature::SepaManagementMode)
         );
-        assert!(loaded_profile.features.contains(&Feature::MemberView));
         assert!(
             loaded_profile
-                .features
+                .requested_features
+                .contains(&Feature::MemberView)
+        );
+        assert!(
+            loaded_profile
+                .requested_features
                 .contains(&Feature::SepaGenerationWizard)
         );
-        assert!(!loaded_profile.features.contains(&Feature::FeatureSettings));
-        assert!(!loaded_profile.features.contains(&Feature::Profiles));
+        assert!(
+            !loaded_profile
+                .requested_features
+                .contains(&Feature::FeatureSettings)
+        );
+        assert!(
+            !loaded_profile
+                .requested_features
+                .contains(&Feature::Profiles)
+        );
     }
 }

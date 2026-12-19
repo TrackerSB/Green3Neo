@@ -82,7 +82,7 @@ void main() {
     _initializeFeatureRegistrationTest();
     GetIt.instance.registerSingletonAsync<LoadedProfileManager>(
       () async => LoadedProfileManager.create(
-        userProfile: UserProfile(features: {Feature.memberView}),
+        userProfile: UserProfile(requestedFeatures: {Feature.memberView}),
       ),
     );
     final feature = _TestFeature(Feature.memberView);

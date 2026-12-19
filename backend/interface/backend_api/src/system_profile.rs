@@ -14,14 +14,16 @@ use crate::profile::{load_profile_from_path, normalize_profile_features, save_pr
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SystemProfile {
-    pub features: HashSet<Feature>,
+    pub requested_features: HashSet<Feature>,
 }
 
 impl SystemProfile {
     fn normalize_features(&mut self) -> HashSet<Feature> {
-        normalize_profile_features(&mut self.features, &ALWAYS_ON_FEATURES, |feature| {
-            get_feature_description(feature.clone()).is_system_feature
-        })
+        normalize_profile_features(
+            &mut self.requested_features,
+            &ALWAYS_ON_FEATURES,
+            |feature| get_feature_description(feature.clone()).is_system_feature,
+        )
     }
 }
 
@@ -97,7 +99,7 @@ mod tests {
             load_system_profile_from_path(&test_file.path).expect("load saved system profile");
 
         for feature in ALWAYS_ON_FEATURES.iter() {
-            assert!(loaded_profile.features.contains(feature));
+            assert!(loaded_profile.requested_features.contains(feature));
         }
     }
 
@@ -111,7 +113,7 @@ mod tests {
     #[test]
     fn loading_malformed_system_profile_returns_none() {
         let test_file = TestSystemProfilePath::new();
-        fs::write(&test_file.path, "features = [").expect("write invalid system profile");
+        fs::write(&test_file.path, "requested_features = [").expect("write invalid system profile");
 
         assert!(load_system_profile_from_path(&test_file.path).is_none());
     }
@@ -119,13 +121,17 @@ mod tests {
     #[test]
     fn system_profile_does_not_add_profile_features() {
         let test_file = TestSystemProfilePath::new();
-        fs::write(&test_file.path, "features = [\"MemberView\"]")
+        fs::write(&test_file.path, "requested_features = [\"MemberView\"]")
             .expect("write system profile with profile feature");
 
         let loaded_profile =
             load_system_profile_from_path(&test_file.path).expect("load system profile");
 
-        assert!(!loaded_profile.features.contains(&Feature::MemberView));
+        assert!(
+            !loaded_profile
+                .requested_features
+                .contains(&Feature::MemberView)
+        );
     }
 
     #[test]
@@ -133,20 +139,32 @@ mod tests {
         let test_file = TestSystemProfilePath::new();
         fs::write(
             &test_file.path,
-            r#"features = ["FeatureSettings", "SepaManagementMode"]"#,
+            r#"requested_features = ["FeatureSettings", "SepaManagementMode"]"#,
         )
         .expect("write system profile with profile feature");
 
         let loaded_profile =
             load_system_profile_from_path(&test_file.path).expect("load system profile");
 
-        assert!(loaded_profile.features.contains(&Feature::FeatureSettings));
-        assert!(loaded_profile.features.contains(&Feature::Profiles));
+        assert!(
+            loaded_profile
+                .requested_features
+                .contains(&Feature::FeatureSettings)
+        );
+        assert!(
+            loaded_profile
+                .requested_features
+                .contains(&Feature::Profiles)
+        );
         assert!(
             !loaded_profile
-                .features
+                .requested_features
                 .contains(&Feature::SepaManagementMode)
         );
-        assert!(!loaded_profile.features.contains(&Feature::MemberView));
+        assert!(
+            !loaded_profile
+                .requested_features
+                .contains(&Feature::MemberView)
+        );
     }
 }

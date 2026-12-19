@@ -158,7 +158,7 @@ void main() {
             id: backend_types.CreditorID(value: "SAVED-ID"),
             iban: backend_types.IBAN(value: "DE02120300000000202051"),
           ),
-          features: {},
+          requestedFeatures: {},
         ),
       ),
     );

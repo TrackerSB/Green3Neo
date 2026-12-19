@@ -61,7 +61,7 @@ void main() {
             password: 'secret',
             name: 'green3neo',
           ),
-          features: {},
+          requestedFeatures: {},
         ),
       );
       expect(
@@ -92,7 +92,7 @@ void main() {
               port: 22,
             ),
           ),
-          features: {},
+          requestedFeatures: {},
         ),
       );
       expect(
@@ -121,27 +121,27 @@ void main() {
     final loadedProfile = await GetIt.instance.getAsync<LoadedProfileManager>();
 
     expect(backendApi.loadedProfile, isNull);
-    expect(loadedProfile.userProfile.features, isEmpty);
-    expect(loadedProfile.systemProfile.features, isEmpty);
+    expect(loadedProfile.userProfile.requestedFeatures, isEmpty);
+    expect(loadedProfile.systemProfile.requestedFeatures, isEmpty);
   });
 
   test('loads both saved profiles from the backend', () async {
     backendApi.loadedProfile = ProfileManager(
       userProfile: backend_profiles.UserProfile(
-        features: {backend_features.Feature.memberView},
+        requestedFeatures: {backend_features.Feature.memberView},
       ),
       systemProfile: backend_profiles.SystemProfile(
-        features: {backend_features.Feature.profiles},
+        requestedFeatures: {backend_features.Feature.profiles},
       ),
     );
     LoadedProfileFeature().registerUnconditionally();
 
     final loadedProfile = await GetIt.instance.getAsync<LoadedProfileManager>();
 
-    expect(loadedProfile.userProfile.features, {
+    expect(loadedProfile.userProfile.requestedFeatures, {
       backend_features.Feature.memberView,
     });
-    expect(loadedProfile.systemProfile.features, {
+    expect(loadedProfile.systemProfile.requestedFeatures, {
       backend_features.Feature.profiles,
     });
   });
@@ -165,7 +165,7 @@ void main() {
             iban: backend_api.IBAN(value: 'DE02120300000000202051'),
           ),
           connection: connection,
-          features: {backend_features.Feature.memberView},
+          requestedFeatures: {backend_features.Feature.memberView},
         ),
       );
 
@@ -187,7 +187,7 @@ void main() {
       );
 
       expect(manager.userProfile.connection, same(connection));
-      expect(manager.userProfile.features, {
+      expect(manager.userProfile.requestedFeatures, {
         backend_features.Feature.memberView,
       });
       expect(
@@ -204,10 +204,10 @@ void main() {
   test('saves both profiles and resets the cached profile manager', () async {
     final firstManager = LoadedProfileManager.create(
       userProfile: backend_profiles.UserProfile(
-        features: {backend_features.Feature.memberView},
+        requestedFeatures: {backend_features.Feature.memberView},
       ),
       systemProfile: backend_profiles.SystemProfile(
-        features: {backend_features.Feature.profiles},
+        requestedFeatures: {backend_features.Feature.profiles},
       ),
     );
     final secondManager = LoadedProfileManager.create();

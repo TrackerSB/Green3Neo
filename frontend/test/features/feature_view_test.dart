@@ -36,9 +36,9 @@ Future<void> pumpFeatureView(
   final loadedProfile =
       profile ??
       LoadedProfileManager.create(
-        userProfile: UserProfile(features: enabledFeatures),
+        userProfile: UserProfile(requestedFeatures: enabledFeatures),
         systemProfile: backend_system_profile.SystemProfile(
-          features: systemFeatures,
+          requestedFeatures: systemFeatures,
         ),
       );
   final loader = Future<PreloadingData>.sync(() {
@@ -439,7 +439,7 @@ void main() {
     tester,
   ) async {
     final loadedProfile = LoadedProfileManager.create(
-      userProfile: UserProfile(features: {}),
+      userProfile: UserProfile(requestedFeatures: {}),
     );
     final fakeBackendApi = await _prepareProfileSave(loadedProfile);
     final descriptions = <Feature, FeatureDescription>{
@@ -470,7 +470,7 @@ void main() {
     await tester.tap(find.text("Save"));
     await tester.pumpAndSettle();
 
-    expect(fakeBackendApi.savedProfile?.userProfile.features, {
+    expect(fakeBackendApi.savedProfile?.userProfile.requestedFeatures, {
       Feature.memberManagementMode,
     });
   });
@@ -479,7 +479,9 @@ void main() {
     tester,
   ) async {
     final loadedProfile = LoadedProfileManager.create(
-      userProfile: UserProfile(features: {Feature.memberManagementMode}),
+      userProfile: UserProfile(
+        requestedFeatures: {Feature.memberManagementMode},
+      ),
     );
     final fakeBackendApi = await _prepareProfileSave(loadedProfile);
     final descriptions = <Feature, FeatureDescription>{
@@ -507,15 +509,17 @@ void main() {
     await tester.tap(find.text("Save"));
     await tester.pumpAndSettle();
 
-    expect(fakeBackendApi.savedProfile?.userProfile.features, isEmpty);
+    expect(fakeBackendApi.savedProfile?.userProfile.requestedFeatures, isEmpty);
   });
 
   testWidgets("Saving persists system-profile features separately", (
     tester,
   ) async {
     final loadedProfile = LoadedProfileManager.create(
-      userProfile: UserProfile(features: {}),
-      systemProfile: backend_system_profile.SystemProfile(features: {}),
+      userProfile: UserProfile(requestedFeatures: {}),
+      systemProfile: backend_system_profile.SystemProfile(
+        requestedFeatures: {},
+      ),
     );
     final fakeBackendApi = await _prepareProfileSave(loadedProfile);
     final descriptions = <Feature, FeatureDescription>{
@@ -539,8 +543,8 @@ void main() {
     await tester.tap(find.text("Save"));
     await tester.pumpAndSettle();
 
-    expect(fakeBackendApi.savedProfile?.userProfile.features, isEmpty);
-    expect(fakeBackendApi.savedProfile?.systemProfile.features, {
+    expect(fakeBackendApi.savedProfile?.userProfile.requestedFeatures, isEmpty);
+    expect(fakeBackendApi.savedProfile?.systemProfile.requestedFeatures, {
       Feature.profiles,
     });
   });

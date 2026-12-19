@@ -310,8 +310,8 @@ class FeatureSettingsPage extends StatelessWidget {
               } else {
                 for (final entry in profileFeatureStates!.entries) {
                   final features = entry.value.description.isSystemFeature
-                      ? currentChangedProfile!.systemProfile.features
-                      : currentChangedProfile!.userProfile.features;
+                      ? currentChangedProfile!.systemProfile.requestedFeatures
+                      : currentChangedProfile!.userProfile.requestedFeatures;
                   if (entry.value.featureProfileRequested.value) {
                     features.add(entry.key);
                   } else {
@@ -345,9 +345,10 @@ class FeatureSettingsPage extends StatelessWidget {
                     final featureView = _FeatureSettingsView(
                       descriptions: snapshotData.descriptions!,
                       initialUserFeatures:
-                          currentChangedProfile!.userProfile.features,
-                      initialSystemFeatures:
-                          currentChangedProfile!.systemProfile.features,
+                          currentChangedProfile!.userProfile.requestedFeatures,
+                      initialSystemFeatures: currentChangedProfile!
+                          .systemProfile
+                          .requestedFeatures,
                     );
 
                     profileFeatureStates = featureView.profileFeatures;

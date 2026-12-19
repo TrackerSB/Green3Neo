@@ -111,8 +111,11 @@ mod tests {
     #[test]
     fn loading_a_single_profile_defaults_the_missing_profile() {
         let user_only_paths = TestProfilePaths::new();
-        fs::write(&user_only_paths.user, r#"features = ["MemberView"]"#)
-            .expect("write user profile");
+        fs::write(
+            &user_only_paths.user,
+            r#"requested_features = ["MemberView"]"#,
+        )
+        .expect("write user profile");
 
         let user_only =
             load_profile_manager_from_paths(&user_only_paths.user, &user_only_paths.system)
@@ -120,23 +123,26 @@ mod tests {
         assert!(
             user_only
                 .user_profile
-                .features
+                .requested_features
                 .contains(&Feature::MemberView)
         );
-        assert!(user_only.system_profile.features.is_empty());
+        assert!(user_only.system_profile.requested_features.is_empty());
 
         let system_only_paths = TestProfilePaths::new();
-        fs::write(&system_only_paths.system, r#"features = ["Profiles"]"#)
-            .expect("write system profile");
+        fs::write(
+            &system_only_paths.system,
+            r#"requested_features = ["Profiles"]"#,
+        )
+        .expect("write system profile");
 
         let system_only =
             load_profile_manager_from_paths(&system_only_paths.user, &system_only_paths.system)
                 .expect("load manager with system profile");
-        assert!(system_only.user_profile.features.is_empty());
+        assert!(system_only.user_profile.requested_features.is_empty());
         assert!(
             system_only
                 .system_profile
-                .features
+                .requested_features
                 .contains(&Feature::Profiles)
         );
     }
@@ -146,11 +152,11 @@ mod tests {
         let paths = TestProfilePaths::new();
         let profile = ProfileManager {
             user_profile: UserProfile {
-                features: HashSet::from([Feature::MemberView]),
+                requested_features: HashSet::from([Feature::MemberView]),
                 ..UserProfile::default()
             },
             system_profile: SystemProfile {
-                features: HashSet::from([Feature::Profiles]),
+                requested_features: HashSet::from([Feature::Profiles]),
             },
         };
 
@@ -158,7 +164,17 @@ mod tests {
         let loaded = load_profile_manager_from_paths(&paths.user, &paths.system)
             .expect("load saved profiles");
 
-        assert!(loaded.user_profile.features.contains(&Feature::MemberView));
-        assert!(loaded.system_profile.features.contains(&Feature::Profiles));
+        assert!(
+            loaded
+                .user_profile
+                .requested_features
+                .contains(&Feature::MemberView)
+        );
+        assert!(
+            loaded
+                .system_profile
+                .requested_features
+                .contains(&Feature::Profiles)
+        );
     }
 }
