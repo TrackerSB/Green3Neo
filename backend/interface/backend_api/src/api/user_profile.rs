@@ -10,8 +10,8 @@ use log::warn;
 use sepa_types::creditor::Creditor;
 use serde::{Deserialize, Serialize};
 
-use crate::api::feature::Feature;
-use crate::profile::{load_profile_from_path, normalize_profile_features, save_profile_to_path};
+use super::feature::{Feature, get_feature_description};
+use super::profile::{load_profile_from_path, normalize_profile_features, save_profile_to_path};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -24,7 +24,7 @@ pub struct UserProfile {
 impl UserProfile {
     fn normalize_features(&mut self) -> HashSet<Feature> {
         normalize_profile_features(&mut self.requested_features, &HashSet::new(), |feature| {
-            !crate::api::feature::get_feature_description(feature.clone()).is_system_feature
+            !get_feature_description(feature.clone()).is_system_feature
         })
     }
 }
@@ -32,13 +32,13 @@ impl UserProfile {
 static PROFILE_CONFIG_FILE_STEM: &str = "profile";
 static PROFILE_CONFIG_FILE_FORMAT: FileFormat = FileFormat::Toml;
 
-pub(crate) fn get_user_profile_config_path() -> PathBuf {
+pub(super) fn get_user_profile_config_path() -> PathBuf {
     get_user_config_dir()
         .join(PROFILE_CONFIG_FILE_STEM)
         .with_extension(PROFILE_CONFIG_FILE_FORMAT.file_extensions()[0])
 }
 
-pub(crate) fn load_user_profile_from_path(config_save_path: &Path) -> Option<UserProfile> {
+pub(super) fn load_user_profile_from_path(config_save_path: &Path) -> Option<UserProfile> {
     let mut profile: UserProfile = load_profile_from_path(config_save_path, "profile")?;
     let added_features = profile.normalize_features();
     if !added_features.is_empty() {
@@ -51,7 +51,7 @@ pub(crate) fn load_user_profile_from_path(config_save_path: &Path) -> Option<Use
     Some(profile)
 }
 
-pub(crate) fn save_user_profile_to_path(profile: UserProfile, config_save_path: &Path) {
+pub(super) fn save_user_profile_to_path(profile: UserProfile, config_save_path: &Path) {
     save_profile_to_path(profile, config_save_path, "profile");
 }
 
@@ -64,8 +64,8 @@ mod tests {
         sync::atomic::{AtomicUsize, Ordering},
     };
 
+    use super::super::feature::Feature;
     use super::{UserProfile, load_user_profile_from_path, save_user_profile_to_path};
-    use crate::api::feature::Feature;
 
     struct TestProfilePath {
         path: PathBuf,
