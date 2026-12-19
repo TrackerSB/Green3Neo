@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:green3neo/components/table_view.dart';
 import 'package:green3neo/features/feature_registration.dart';
-import 'package:green3neo/features/loaded_profile.dart';
+import 'package:green3neo/features/loaded_profile_manager.dart';
 import 'package:green3neo/features/widget_feature.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/database_api/api/member.dart';
@@ -44,13 +44,16 @@ class MemberView extends WatchingWidget {
 
   Future<bool> forceReloadDataFromDB() {
     final getIt = GetIt.instance;
-    return getIt.getAsync<LoadedProfile>().then((LoadedProfile profile) {
-      if (profile.connection == null) {
+    return getIt.getAsync<LoadedProfileManager>().then((
+      LoadedProfileManager profile,
+    ) {
+      final connection = profile.databaseConnection;
+      if (connection == null) {
         _logger.severe("Cannot reload data without configured connection");
         return false;
       }
 
-      return getAllMembers(connection: profile.connection!).then((members) {
+      return getAllMembers(connection: connection).then((members) {
         _tableViewSource.content.clear();
         _changeRecords.clear();
 

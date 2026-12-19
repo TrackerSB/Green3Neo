@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
-import 'package:green3neo/features/loaded_profile.dart';
+import 'package:green3neo/features/loaded_profile_manager.dart';
 import 'package:green3neo/features/management_mode/member_view.dart';
 import 'package:green3neo/l10n/app_localizations.dart';
 import 'package:green3neo/main.reflectable.dart';
@@ -13,8 +13,8 @@ void main() {
     final getIt = GetIt.instance;
     await getIt.reset();
     addTearDown(getIt.reset);
-    getIt.registerSingletonAsync<LoadedProfile>(
-      () async => LoadedProfile.create(),
+    getIt.registerSingletonAsync<LoadedProfileManager>(
+      () async => LoadedProfileManager.create(),
     );
     initializeReflectable();
 

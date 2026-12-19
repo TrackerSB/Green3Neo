@@ -2,7 +2,7 @@ pub mod feature;
 pub mod init;
 pub mod logging;
 pub mod paths;
-pub mod profile;
+pub mod profile_manager;
 
 pub use database_types::connection_description::ConnectionDescription;
 pub use database_types::connection_description::DatabaseBackend;

@@ -1,5 +1,5 @@
 import 'package:get_it/get_it.dart';
-import 'package:green3neo/features/loaded_profile.dart';
+import 'package:green3neo/features/loaded_profile_manager.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:logging/logging.dart';
 
@@ -24,9 +24,10 @@ abstract mixin class FeatureRegistration {
         // FIXME Verify whether system feature is enabled
         registerUnconditionally();
         _registeredFeatures.add(feature);
-      } else if (getIt.isRegistered<LoadedProfile>()) {
-        final LoadedProfile profile = await getIt.getAsync<LoadedProfile>();
-        if (profile.features.contains(feature)) {
+      } else if (getIt.isRegistered<LoadedProfileManager>()) {
+        final LoadedProfileManager profile = await getIt
+            .getAsync<LoadedProfileManager>();
+        if (profile.userProfile.requestedFeatures.contains(feature)) {
           registerUnconditionally();
           _registeredFeatures.add(feature);
         }

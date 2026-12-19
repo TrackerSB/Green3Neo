@@ -6,7 +6,7 @@ class FeatureCatalog {
   Future<void> registerEnabledFeatures() async {
     final registrations = GetIt.instance.getAll<FeatureRegistration>().toList();
 
-    // Profile-dependent features need LoadedProfile registered first
+    // Profile-dependent features need LoadedProfileManager registered first
     final registeredProfileFeatureIndex = registrations.indexWhere(
       (FeatureRegistration element) =>
           element.associatedFeature() == Feature.profiles,

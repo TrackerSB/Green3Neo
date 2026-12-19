@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:graphview/GraphView.dart';
 import 'package:green3neo/features/feature_registration.dart';
-import 'package:green3neo/features/loaded_profile.dart';
+import 'package:green3neo/features/loaded_profile_manager.dart';
 import 'package:green3neo/features/widget_feature.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:injectable/injectable.dart';
@@ -59,7 +59,7 @@ class _GraphNode extends WatchingWidget {
                     },
                   ),
                   ValueListenableBuilder(
-                    valueListenable: featureState.featureUserRequested,
+                    valueListenable: featureState.featureProfileRequested,
                     builder: (innerContext, value, child) {
                       return value
                           ? Icon(Icons.check, color: Colors.green)
@@ -78,8 +78,8 @@ class _GraphNode extends WatchingWidget {
           ),
         ),
       ),
-      onTap: () => featureState.featureUserRequested.value =
-          !featureState.featureUserRequested.value,
+      onTap: () => featureState.featureProfileRequested.value =
+          !featureState.featureProfileRequested.value,
     );
   }
 }
@@ -135,21 +135,21 @@ bool _isValidEdge(
 
 class _ProfileFeatureState {
   final FeatureDescription description;
-  final featureUserRequested = ValueNotifier<bool>(false);
+  final featureProfileRequested = ValueNotifier<bool>(false);
   final featureDependencyRequested = ValueNotifier<bool>(false);
   late final ValueListenable<bool> featureEnabled;
 
   _ProfileFeatureState({
     required this.description,
-    required bool initialUserRequested,
+    required bool initialProfileRequested,
   }) {
-    featureEnabled = featureUserRequested.combineLatest(
+    featureEnabled = featureProfileRequested.combineLatest(
       featureDependencyRequested,
-      (bool userRequested, bool dependencyRequested) =>
-          userRequested || dependencyRequested,
+      (bool profileRequested, bool dependencyRequested) =>
+          profileRequested || dependencyRequested,
     );
 
-    featureUserRequested.value = initialUserRequested;
+    featureProfileRequested.value = initialProfileRequested;
   }
 }
 
@@ -158,12 +158,16 @@ class _FeatureSettingsView extends StatelessWidget {
 
   _FeatureSettingsView({
     required Map<Feature, FeatureDescription> descriptions,
-    required Set<Feature> initialFeatures,
+    required Set<Feature> initialUserFeatures,
+    required Set<Feature> initialSystemFeatures,
   }) {
     for (final entry in descriptions.entries) {
+      final initialFeatures = entry.value.isSystemFeature
+          ? initialSystemFeatures
+          : initialUserFeatures;
       profileFeatures[entry.key] = _ProfileFeatureState(
         description: entry.value,
-        initialUserRequested: initialFeatures.contains(entry.key),
+        initialProfileRequested: initialFeatures.contains(entry.key),
       );
     }
   }
@@ -274,7 +278,7 @@ class _FeatureSettingsView extends StatelessWidget {
 
 class PreloadingData {
   Map<Feature, FeatureDescription>? descriptions;
-  LoadedProfile? profile;
+  LoadedProfileManager? profile;
 
   PreloadingData.create({required this.descriptions, required this.profile});
 }
@@ -290,7 +294,7 @@ class FeatureSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    LoadedProfile? currentChangedProfile;
+    LoadedProfileManager? currentChangedProfile;
     Map<Feature, _ProfileFeatureState>? profileFeatureStates;
 
     return Scaffold(
@@ -305,15 +309,13 @@ class FeatureSettingsPage extends StatelessWidget {
                 );
               } else {
                 for (final entry in profileFeatureStates!.entries) {
-                  /* Store only features as enabled that are explicitly
-                   * requested by the user
-                   */
-                  if (entry.value.featureUserRequested.value) {
-                    if (!currentChangedProfile!.features.contains(entry.key)) {
-                      currentChangedProfile!.features.add(entry.key);
-                    }
+                  final features = entry.value.description.isSystemFeature
+                      ? currentChangedProfile!.systemProfile.requestedFeatures
+                      : currentChangedProfile!.userProfile.requestedFeatures;
+                  if (entry.value.featureProfileRequested.value) {
+                    features.add(entry.key);
                   } else {
-                    currentChangedProfile!.features.remove(entry.key);
+                    features.remove(entry.key);
                   }
                 }
                 await currentChangedProfile!.save();
@@ -342,7 +344,11 @@ class FeatureSettingsPage extends StatelessWidget {
 
                     final featureView = _FeatureSettingsView(
                       descriptions: snapshotData.descriptions!,
-                      initialFeatures: currentChangedProfile!.features,
+                      initialUserFeatures:
+                          currentChangedProfile!.userProfile.requestedFeatures,
+                      initialSystemFeatures: currentChangedProfile!
+                          .systemProfile
+                          .requestedFeatures,
                     );
 
                     profileFeatureStates = featureView.profileFeatures;
@@ -376,14 +382,16 @@ class FeatureSettings extends WidgetFeature {
     final getIt = GetIt.instance;
     instance ??= FeatureSettingsPage.create(
       preloadingDataLoader:
-          Future.wait([_loadDescriptions(), getIt.getAsync<LoadedProfile>()])
-              .then((List<Object> values) async {
-                return PreloadingData.create(
-                  descriptions:
-                      values.elementAt(0) as Map<Feature, FeatureDescription>,
-                  profile: values.elementAt(1) as LoadedProfile,
-                );
-              }),
+          Future.wait([
+            _loadDescriptions(),
+            getIt.getAsync<LoadedProfileManager>(),
+          ]).then((List<Object> values) async {
+            return PreloadingData.create(
+              descriptions:
+                  values.elementAt(0) as Map<Feature, FeatureDescription>,
+              profile: values.elementAt(1) as LoadedProfileManager,
+            );
+          }),
     );
     return instance!;
   }

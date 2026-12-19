@@ -1,17 +1,47 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graphview/GraphView.dart';
+import 'package:get_it/get_it.dart';
 import 'package:green3neo/features/feature_view.dart';
-import 'package:green3neo/features/loaded_profile.dart';
+import 'package:green3neo/features/loaded_profile_manager.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
+import 'package:green3neo/interface/backend_api/api/profile_manager.dart';
+import 'package:green3neo/interface/backend_api/frb_generated.dart'
+    as backend_generated;
+import 'package:green3neo/interface/backend_api/system_profile.dart'
+    as backend_system_profile;
+import 'package:green3neo/interface/backend_api/user_profile.dart';
 import 'package:material_ui/material_ui.dart';
+
+class _FakeBackendApi implements backend_generated.RustLibApi {
+  ProfileManager? savedProfile;
+
+  @override
+  Future<void> crateApiProfileManagerSaveProfileManager({
+    required ProfileManager profile,
+  }) async {
+    savedProfile = profile;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 Future<void> pumpFeatureView(
   WidgetTester tester,
   Map<Feature, FeatureDescription> descriptions,
-  Set<Feature> enabledFeatures,
-) async {
+  Set<Feature> enabledFeatures, {
+  LoadedProfileManager? profile,
+  Set<Feature> systemFeatures = const {},
+}) async {
+  final loadedProfile =
+      profile ??
+      LoadedProfileManager.create(
+        userProfile: UserProfile(requestedFeatures: enabledFeatures),
+        systemProfile: backend_system_profile.SystemProfile(
+          requestedFeatures: systemFeatures,
+        ),
+      );
   final loader = Future<PreloadingData>.sync(() {
-    final loadedProfile = LoadedProfile.create(features: enabledFeatures);
     final data = PreloadingData.create(
       descriptions: descriptions,
       profile: loadedProfile,
@@ -44,7 +74,7 @@ Finder findVisualNodeTapTarget(String name) {
 void verifyVisualNodeContent(
   WidgetTester tester,
   Finder foundNode,
-  bool userRequestedExpected,
+  bool profileRequestedExpected,
   bool dependencyRequestedExpected,
   bool isSystemFeatureExpected,
   bool isEnabledExpected,
@@ -52,7 +82,7 @@ void verifyVisualNodeContent(
   expect(foundNode, findsOneWidget);
   expect(
     find.descendant(of: foundNode, matching: find.byIcon(Icons.check)),
-    userRequestedExpected ? findsOneWidget : findsNothing,
+    profileRequestedExpected ? findsOneWidget : findsNothing,
   );
   expect(
     find.descendant(of: foundNode, matching: find.byIcon(Icons.lock)),
@@ -104,7 +134,12 @@ void main() {
       ),
     };
 
-    await pumpFeatureView(tester, descriptions, {Feature.profiles});
+    await pumpFeatureView(
+      tester,
+      descriptions,
+      const {},
+      systemFeatures: {Feature.profiles},
+    );
 
     verifyVisualNodeContent(
       tester,
@@ -399,4 +434,138 @@ void main() {
       false,
     );
   });
+
+  testWidgets("Saving persists user-requested features, not dependencies", (
+    tester,
+  ) async {
+    final loadedProfile = LoadedProfileManager.create(
+      userProfile: UserProfile(requestedFeatures: {}),
+    );
+    final fakeBackendApi = await _prepareProfileSave(loadedProfile);
+    final descriptions = <Feature, FeatureDescription>{
+      Feature.memberManagementMode: FeatureDescription(
+        dependencies: [Feature.memberView],
+        isSystemFeature: false,
+        name: "memberManagementMode",
+      ),
+      Feature.memberView: FeatureDescription(
+        dependencies: [],
+        isSystemFeature: false,
+        name: "memberView",
+      ),
+    };
+
+    await pumpFeatureView(
+      tester,
+      descriptions,
+      const {},
+      profile: loadedProfile,
+    );
+    tester
+        .widget<GestureDetector>(
+          findVisualNodeTapTarget("memberManagementMode"),
+        )
+        .onTap!();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Save"));
+    await tester.pumpAndSettle();
+
+    expect(fakeBackendApi.savedProfile?.userProfile.requestedFeatures, {
+      Feature.memberManagementMode,
+    });
+  });
+
+  testWidgets("Saving removes features that are no longer user-requested", (
+    tester,
+  ) async {
+    final loadedProfile = LoadedProfileManager.create(
+      userProfile: UserProfile(
+        requestedFeatures: {Feature.memberManagementMode},
+      ),
+    );
+    final fakeBackendApi = await _prepareProfileSave(loadedProfile);
+    final descriptions = <Feature, FeatureDescription>{
+      Feature.memberManagementMode: FeatureDescription(
+        dependencies: [Feature.memberView],
+        isSystemFeature: false,
+        name: "memberManagementMode",
+      ),
+      Feature.memberView: FeatureDescription(
+        dependencies: [],
+        isSystemFeature: false,
+        name: "memberView",
+      ),
+    };
+
+    await pumpFeatureView(tester, descriptions, {
+      Feature.memberManagementMode,
+    }, profile: loadedProfile);
+    tester
+        .widget<GestureDetector>(
+          findVisualNodeTapTarget("memberManagementMode"),
+        )
+        .onTap!();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Save"));
+    await tester.pumpAndSettle();
+
+    expect(fakeBackendApi.savedProfile?.userProfile.requestedFeatures, isEmpty);
+  });
+
+  testWidgets("Saving persists system-profile features separately", (
+    tester,
+  ) async {
+    final loadedProfile = LoadedProfileManager.create(
+      userProfile: UserProfile(requestedFeatures: {}),
+      systemProfile: backend_system_profile.SystemProfile(
+        requestedFeatures: {},
+      ),
+    );
+    final fakeBackendApi = await _prepareProfileSave(loadedProfile);
+    final descriptions = <Feature, FeatureDescription>{
+      Feature.profiles: FeatureDescription(
+        dependencies: [],
+        isSystemFeature: true,
+        name: "profiles",
+      ),
+    };
+
+    await pumpFeatureView(
+      tester,
+      descriptions,
+      const {},
+      profile: loadedProfile,
+    );
+    tester
+        .widget<GestureDetector>(findVisualNodeTapTarget("profiles"))
+        .onTap!();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Save"));
+    await tester.pumpAndSettle();
+
+    expect(fakeBackendApi.savedProfile?.userProfile.requestedFeatures, isEmpty);
+    expect(fakeBackendApi.savedProfile?.systemProfile.requestedFeatures, {
+      Feature.profiles,
+    });
+  });
+}
+
+Future<_FakeBackendApi> _prepareProfileSave(
+  LoadedProfileManager loadedProfile,
+) async {
+  final getIt = GetIt.instance;
+  await getIt.reset();
+
+  final fakeBackendApi = _FakeBackendApi();
+  backend_generated.RustLib.initMock(api: fakeBackendApi);
+  getIt.registerLazySingletonAsync<LoadedProfileManager>(
+    () async => loadedProfile,
+  );
+
+  addTearDown(() async {
+    await getIt.reset();
+    backend_generated.RustLib.dispose();
+  });
+
+  return fakeBackendApi;
 }

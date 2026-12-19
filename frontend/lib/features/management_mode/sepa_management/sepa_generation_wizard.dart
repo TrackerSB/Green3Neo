@@ -12,7 +12,7 @@ import 'package:green3neo/components/form_fields/message_id_field.dart';
 import 'package:green3neo/components/form_fields/purpose_field.dart';
 import 'package:green3neo/features/feature_registration.dart';
 import 'package:green3neo/features/frontend_feature.dart';
-import 'package:green3neo/features/loaded_profile.dart';
+import 'package:green3neo/features/loaded_profile_manager.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/backend_api/api/paths.dart';
 import 'package:green3neo/interface/database_api/api/models.dart';
@@ -187,10 +187,11 @@ class SepaGenerationWizard extends StatelessWidget {
       }
 
       final getIt = GetIt.instance;
-      LoadedProfile profile = await getIt.getAsync<LoadedProfile>();
+      LoadedProfileManager profile = await getIt
+          .getAsync<LoadedProfileManager>();
 
-      profile = profile.copyWith(
-        creditor: Creditor(
+      profile.updateCreditor(
+        Creditor(
           name: Name(value: untransformedCreditorName),
           id: creditorId,
           iban: creditorIban,
@@ -213,19 +214,19 @@ class SepaGenerationWizard extends StatelessWidget {
     final creditorIdField = CreditorIdField();
 
     final getIt = GetIt.instance;
-    getIt.getAsync<LoadedProfile>().then((LoadedProfile profile) {
+    getIt.getAsync<LoadedProfileManager>().then((LoadedProfileManager profile) {
       final FormBuilderState? formState = _formKey.currentState;
       if (formState == null) {
         return;
       }
       formState.fields[creditorNameField.name]?.didChange(
-        profile.creditor?.name.value,
+        profile.sepaCreditor?.name.value,
       );
       formState.fields[creditorIbanField.name]?.didChange(
-        profile.creditor?.iban.value,
+        profile.sepaCreditor?.iban.value,
       );
       formState.fields[creditorIdField.name]?.didChange(
-        profile.creditor?.id.value,
+        profile.sepaCreditor?.id.value,
       );
     });
 

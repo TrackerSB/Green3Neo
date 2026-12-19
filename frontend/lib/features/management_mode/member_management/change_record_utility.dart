@@ -1,5 +1,5 @@
 import 'package:get_it/get_it.dart';
-import 'package:green3neo/features/loaded_profile.dart';
+import 'package:green3neo/features/loaded_profile_manager.dart';
 import 'package:green3neo/interface/database_api/api/member.dart';
 import 'package:green3neo/localizer.dart';
 import 'package:logging/logging.dart';
@@ -14,27 +14,34 @@ Future<bool> commitDataChanges(List<ChangeRecord> changeRecords) async {
   changeRecords.clear();
 
   final getIt = GetIt.instance;
-  final LoadedProfile profile = await getIt.getAsync<LoadedProfile>();
+  final LoadedProfileManager profile = await getIt
+      .getAsync<LoadedProfileManager>();
 
-  if (profile.connection == null) {
+  final connection = profile.databaseConnection;
+  if (connection == null) {
     return false;
   }
 
-  final BigInt actualNumUpdatedRows =
-      await changeMember(connection: profile.connection!, changes: records);
+  final BigInt actualNumUpdatedRows = await changeMember(
+    connection: connection,
+    changes: records,
+  );
 
   // FIXME Check which rows could not be updated
   final expectedNumUpdatedRows = BigInt.from(records.length);
   if (actualNumUpdatedRows != expectedNumUpdatedRows) {
     _logger.warning(
-        "Updated $actualNumUpdatedRows but $expectedNumUpdatedRows were exepcted");
+      "Updated $actualNumUpdatedRows but $expectedNumUpdatedRows were exepcted",
+    );
   }
 
   return true;
 }
 
 Widget visualizeChanges(
-    BuildContext context, List<ChangeRecord> changeRecords) {
+  BuildContext context,
+  List<ChangeRecord> changeRecords,
+) {
   return Table(
     children: [
       TableRow(
@@ -64,8 +71,9 @@ List<ChangeRecord> mergeChangeRecords(List<ChangeRecord> changeRecords) {
   List<ChangeRecord> mergedChangeRecords = [];
 
   for (final record in changeRecords) {
-    final int existingMergeRecordIndex = mergedChangeRecords.indexWhere((r) =>
-        r.membershipid == record.membershipid && r.column == record.column);
+    final int existingMergeRecordIndex = mergedChangeRecords.indexWhere(
+      (r) => r.membershipid == record.membershipid && r.column == record.column,
+    );
 
     if (existingMergeRecordIndex < 0) {
       mergedChangeRecords.add(record);
@@ -78,11 +86,12 @@ List<ChangeRecord> mergeChangeRecords(List<ChangeRecord> changeRecords) {
         // Update existing record with new value
         if (record.previousValue != existingMergeRecord.newValue) {
           throw Exception(
-              "Record changes (membershipid: ${record.membershipid}, "
-              "column: ${record.column}) do not match. Previous changed "
-              "from '${existingMergeRecord.previousValue}' to "
-              "'${existingMergeRecord.newValue}', next is expected to change "
-              "from '${record.previousValue}' to '${record.newValue}'");
+            "Record changes (membershipid: ${record.membershipid}, "
+            "column: ${record.column}) do not match. Previous changed "
+            "from '${existingMergeRecord.previousValue}' to "
+            "'${existingMergeRecord.newValue}', next is expected to change "
+            "from '${record.previousValue}' to '${record.newValue}'",
+          );
         }
 
         mergedChangeRecords[existingMergeRecordIndex] = ChangeRecord(
