@@ -5,5 +5,5 @@
     "rust-analyzer.testExplorer": true,
     "rust-analyzer.cargo.features": "all",
     "cmake.ignoreCMakeListsMissing": true,
-    "dartimportsorter.sortOnSave": true
+    "dartimportsorter.sortOnSave": false
 }
