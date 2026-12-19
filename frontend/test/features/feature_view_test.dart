@@ -7,6 +7,8 @@ import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/backend_api/api/profile_manager.dart';
 import 'package:green3neo/interface/backend_api/frb_generated.dart'
     as backend_generated;
+import 'package:green3neo/interface/backend_api/system_profile.dart'
+    as backend_system_profile;
 import 'package:green3neo/interface/backend_api/user_profile.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,11 +31,15 @@ Future<void> pumpFeatureView(
   Map<Feature, FeatureDescription> descriptions,
   Set<Feature> enabledFeatures, {
   LoadedProfileManager? profile,
+  Set<Feature> systemFeatures = const {},
 }) async {
   final loadedProfile =
       profile ??
       LoadedProfileManager.create(
         userProfile: UserProfile(features: enabledFeatures),
+        systemProfile: backend_system_profile.SystemProfile(
+          features: systemFeatures,
+        ),
       );
   final loader = Future<PreloadingData>.sync(() {
     final data = PreloadingData.create(
@@ -68,7 +74,7 @@ Finder findVisualNodeTapTarget(String name) {
 void verifyVisualNodeContent(
   WidgetTester tester,
   Finder foundNode,
-  bool userRequestedExpected,
+  bool profileRequestedExpected,
   bool dependencyRequestedExpected,
   bool isSystemFeatureExpected,
   bool isEnabledExpected,
@@ -76,7 +82,7 @@ void verifyVisualNodeContent(
   expect(foundNode, findsOneWidget);
   expect(
     find.descendant(of: foundNode, matching: find.byIcon(Icons.check)),
-    userRequestedExpected ? findsOneWidget : findsNothing,
+    profileRequestedExpected ? findsOneWidget : findsNothing,
   );
   expect(
     find.descendant(of: foundNode, matching: find.byIcon(Icons.lock)),
@@ -128,7 +134,12 @@ void main() {
       ),
     };
 
-    await pumpFeatureView(tester, descriptions, {Feature.profiles});
+    await pumpFeatureView(
+      tester,
+      descriptions,
+      const {},
+      systemFeatures: {Feature.profiles},
+    );
 
     verifyVisualNodeContent(
       tester,
@@ -497,6 +508,41 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(fakeBackendApi.savedProfile?.userProfile.features, isEmpty);
+  });
+
+  testWidgets("Saving persists system-profile features separately", (
+    tester,
+  ) async {
+    final loadedProfile = LoadedProfileManager.create(
+      userProfile: UserProfile(features: {}),
+      systemProfile: backend_system_profile.SystemProfile(features: {}),
+    );
+    final fakeBackendApi = await _prepareProfileSave(loadedProfile);
+    final descriptions = <Feature, FeatureDescription>{
+      Feature.profiles: FeatureDescription(
+        dependencies: [],
+        isSystemFeature: true,
+        name: "profiles",
+      ),
+    };
+
+    await pumpFeatureView(
+      tester,
+      descriptions,
+      const {},
+      profile: loadedProfile,
+    );
+    tester
+        .widget<GestureDetector>(findVisualNodeTapTarget("profiles"))
+        .onTap!();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Save"));
+    await tester.pumpAndSettle();
+
+    expect(fakeBackendApi.savedProfile?.userProfile.features, isEmpty);
+    expect(fakeBackendApi.savedProfile?.systemProfile.features, {
+      Feature.profiles,
+    });
   });
 }
 

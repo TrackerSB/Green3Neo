@@ -59,7 +59,7 @@ class _GraphNode extends WatchingWidget {
                     },
                   ),
                   ValueListenableBuilder(
-                    valueListenable: featureState.featureUserRequested,
+                    valueListenable: featureState.featureProfileRequested,
                     builder: (innerContext, value, child) {
                       return value
                           ? Icon(Icons.check, color: Colors.green)
@@ -78,8 +78,8 @@ class _GraphNode extends WatchingWidget {
           ),
         ),
       ),
-      onTap: () => featureState.featureUserRequested.value =
-          !featureState.featureUserRequested.value,
+      onTap: () => featureState.featureProfileRequested.value =
+          !featureState.featureProfileRequested.value,
     );
   }
 }
@@ -135,21 +135,21 @@ bool _isValidEdge(
 
 class _ProfileFeatureState {
   final FeatureDescription description;
-  final featureUserRequested = ValueNotifier<bool>(false);
+  final featureProfileRequested = ValueNotifier<bool>(false);
   final featureDependencyRequested = ValueNotifier<bool>(false);
   late final ValueListenable<bool> featureEnabled;
 
   _ProfileFeatureState({
     required this.description,
-    required bool initialUserRequested,
+    required bool initialProfileRequested,
   }) {
-    featureEnabled = featureUserRequested.combineLatest(
+    featureEnabled = featureProfileRequested.combineLatest(
       featureDependencyRequested,
-      (bool userRequested, bool dependencyRequested) =>
-          userRequested || dependencyRequested,
+      (bool profileRequested, bool dependencyRequested) =>
+          profileRequested || dependencyRequested,
     );
 
-    featureUserRequested.value = initialUserRequested;
+    featureProfileRequested.value = initialProfileRequested;
   }
 }
 
@@ -158,12 +158,16 @@ class _FeatureSettingsView extends StatelessWidget {
 
   _FeatureSettingsView({
     required Map<Feature, FeatureDescription> descriptions,
-    required Set<Feature> initialFeatures,
+    required Set<Feature> initialUserFeatures,
+    required Set<Feature> initialSystemFeatures,
   }) {
     for (final entry in descriptions.entries) {
+      final initialFeatures = entry.value.isSystemFeature
+          ? initialSystemFeatures
+          : initialUserFeatures;
       profileFeatures[entry.key] = _ProfileFeatureState(
         description: entry.value,
-        initialUserRequested: initialFeatures.contains(entry.key),
+        initialProfileRequested: initialFeatures.contains(entry.key),
       );
     }
   }
@@ -305,21 +309,13 @@ class FeatureSettingsPage extends StatelessWidget {
                 );
               } else {
                 for (final entry in profileFeatureStates!.entries) {
-                  /* Store only features as enabled that are explicitly
-                   * requested by the user
-                   */
-                  if (entry.value.featureUserRequested.value) {
-                    if (!currentChangedProfile!.userProfile.features.contains(
-                      entry.key,
-                    )) {
-                      currentChangedProfile!.userProfile.features.add(
-                        entry.key,
-                      );
-                    }
+                  final features = entry.value.description.isSystemFeature
+                      ? currentChangedProfile!.systemProfile.features
+                      : currentChangedProfile!.userProfile.features;
+                  if (entry.value.featureProfileRequested.value) {
+                    features.add(entry.key);
                   } else {
-                    currentChangedProfile!.userProfile.features.remove(
-                      entry.key,
-                    );
+                    features.remove(entry.key);
                   }
                 }
                 await currentChangedProfile!.save();
@@ -348,8 +344,10 @@ class FeatureSettingsPage extends StatelessWidget {
 
                     final featureView = _FeatureSettingsView(
                       descriptions: snapshotData.descriptions!,
-                      initialFeatures:
+                      initialUserFeatures:
                           currentChangedProfile!.userProfile.features,
+                      initialSystemFeatures:
+                          currentChangedProfile!.systemProfile.features,
                     );
 
                     profileFeatureStates = featureView.profileFeatures;
