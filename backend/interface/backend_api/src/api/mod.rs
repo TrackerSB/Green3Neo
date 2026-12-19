@@ -5,8 +5,8 @@ pub mod paths;
 pub mod profile_manager;
 
 mod profile;
-mod system_profile;
-mod user_profile;
+pub mod system_profile;
+pub mod user_profile;
 
 pub use database_types::connection_description::ConnectionDescription;
 pub use database_types::connection_description::DatabaseBackend;
