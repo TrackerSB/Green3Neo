@@ -64,7 +64,7 @@ pub fn save_profile_to_path<T: Serialize + std::fmt::Debug>(
     }
 }
 
-pub fn normalize_features(
+pub(crate) fn normalize_profile_features(
     features: &mut HashSet<Feature>,
     always_on_features: &HashSet<Feature>,
     include_feature: impl Fn(&Feature) -> bool,
@@ -103,7 +103,7 @@ pub fn normalize_features(
 mod tests {
     use std::collections::HashSet;
 
-    use super::normalize_features;
+    use super::normalize_profile_features;
     use crate::api::feature::Feature;
 
     #[test]
@@ -111,9 +111,10 @@ mod tests {
         let mut features = HashSet::from([Feature::FeatureSettings, Feature::MemberManagementMode]);
         let always_on_features = HashSet::from([Feature::MemberView]);
 
-        let added_features = normalize_features(&mut features, &always_on_features, |feature| {
-            *feature != Feature::FeatureSettings
-        });
+        let added_features =
+            normalize_profile_features(&mut features, &always_on_features, |feature| {
+                *feature != Feature::FeatureSettings
+            });
 
         assert_eq!(
             features,
@@ -134,7 +135,8 @@ mod tests {
         let mut features = HashSet::new();
         let always_on_features = HashSet::from([Feature::FeatureSettings]);
 
-        let added_features = normalize_features(&mut features, &always_on_features, |_| false);
+        let added_features =
+            normalize_profile_features(&mut features, &always_on_features, |_| false);
 
         assert!(features.is_empty());
         assert!(added_features.is_empty());

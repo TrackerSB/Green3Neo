@@ -9,12 +9,20 @@ use log::warn;
 use serde::{Deserialize, Serialize};
 
 use crate::api::feature::{ALWAYS_ON_FEATURES, Feature, get_feature_description};
-use crate::profile::{load_profile_from_path, normalize_features, save_profile_to_path};
+use crate::profile::{load_profile_from_path, normalize_profile_features, save_profile_to_path};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SystemProfile {
     pub features: HashSet<Feature>,
+}
+
+impl SystemProfile {
+    fn normalize_features(&mut self) -> HashSet<Feature> {
+        normalize_profile_features(&mut self.features, &ALWAYS_ON_FEATURES, |feature| {
+            get_feature_description(feature.clone()).is_system_feature
+        })
+    }
 }
 
 static SYSTEM_PROFILE_CONFIG_FILE_STEM: &str = "system_profile";
@@ -28,10 +36,7 @@ pub(crate) fn get_system_profile_config_path() -> PathBuf {
 
 pub(crate) fn load_system_profile_from_path(config_save_path: &Path) -> Option<SystemProfile> {
     let mut profile: SystemProfile = load_profile_from_path(config_save_path, "system profile")?;
-    let added_features =
-        normalize_features(&mut profile.features, &ALWAYS_ON_FEATURES, |feature| {
-            get_feature_description(feature.clone()).is_system_feature
-        });
+    let added_features = profile.normalize_features();
     if !added_features.is_empty() {
         warn!(
             "Added required system features {:?} while loading system profile",

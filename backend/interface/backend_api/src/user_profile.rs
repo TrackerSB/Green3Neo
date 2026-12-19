@@ -11,7 +11,7 @@ use sepa_types::creditor::Creditor;
 use serde::{Deserialize, Serialize};
 
 use crate::api::feature::Feature;
-use crate::profile::{load_profile_from_path, normalize_features, save_profile_to_path};
+use crate::profile::{load_profile_from_path, normalize_profile_features, save_profile_to_path};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -19,6 +19,14 @@ pub struct UserProfile {
     pub creditor: Option<Creditor>,
     pub connection: Option<ConnectionDescription>,
     pub features: HashSet<Feature>,
+}
+
+impl UserProfile {
+    fn normalize_features(&mut self) -> HashSet<Feature> {
+        normalize_profile_features(&mut self.features, &HashSet::new(), |feature| {
+            !crate::api::feature::get_feature_description(feature.clone()).is_system_feature
+        })
+    }
 }
 
 static PROFILE_CONFIG_FILE_STEM: &str = "profile";
@@ -32,9 +40,7 @@ pub(crate) fn get_user_profile_config_path() -> PathBuf {
 
 pub(crate) fn load_user_profile_from_path(config_save_path: &Path) -> Option<UserProfile> {
     let mut profile: UserProfile = load_profile_from_path(config_save_path, "profile")?;
-    let added_features = normalize_features(&mut profile.features, &HashSet::new(), |feature| {
-        !crate::api::feature::get_feature_description(feature.clone()).is_system_feature
-    });
+    let added_features = profile.normalize_features();
     if !added_features.is_empty() {
         warn!(
             "Added required profile features {:?} while loading profile",
