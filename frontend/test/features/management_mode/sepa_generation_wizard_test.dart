@@ -9,7 +9,7 @@ import 'package:green3neo/interface/backend_api/api.dart' as backend_types;
 import 'package:green3neo/interface/backend_api/api/profile_manager.dart';
 import 'package:green3neo/interface/backend_api/frb_generated.dart'
     as backend_api;
-import 'package:green3neo/interface/backend_api/user_profile.dart'
+import 'package:green3neo/interface/backend_api/api/user_profile.dart'
     as backend_types;
 import 'package:green3neo/interface/database_api/api/models.dart';
 import 'package:green3neo/interface/sepa_api/api.dart';

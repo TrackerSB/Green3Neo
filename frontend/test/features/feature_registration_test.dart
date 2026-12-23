@@ -4,7 +4,7 @@ import 'package:green3neo/features/frontend_feature.dart';
 import 'package:green3neo/features/loaded_profile_manager.dart';
 import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/backend_api/frb_generated.dart';
-import 'package:green3neo/interface/backend_api/user_profile.dart';
+import 'package:green3neo/interface/backend_api/api/user_profile.dart';
 import 'package:logging/logging.dart';
 
 class _FakeRustLibApi implements RustLibApi {
