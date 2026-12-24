@@ -26,7 +26,7 @@ frb_database_api_output_dir := frontend_interface_dir + "/database_api"
 sepa_api_dir := backend_interface_dir + "/sepa_api"
 frb_sepa_api_output_dir := frontend_interface_dir + "/sepa_api"
 
-rust_sepa_api_output_dir := sepa_api_dir + "/src/schemas"
+rust_sepa_api_output_dir := sepa_api_dir + "/src/api/internal/schemas"
 
 # Frontend library paths
 frontend_dir := workspace_dir + "/frontend"

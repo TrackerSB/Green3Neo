@@ -3,6 +3,11 @@ pub mod init;
 pub mod transliteration;
 pub mod validation;
 
+#[flutter_rust_bridge::frb(ignore)]
+mod internal {
+    include!("internal/mod.rs");
+}
+
 use chrono::NaiveDateTime;
 use flutter_rust_bridge::frb;
 pub use sepa_types::creditor::Creditor;

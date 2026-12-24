@@ -24,4 +24,4 @@ interface/database_api/src/api/internal/schema.rs
 migrations/
 
 # Generated from XSD
-interface/sepa_api/src/schemas/
+interface/sepa_api/src/api/internal/schemas/
