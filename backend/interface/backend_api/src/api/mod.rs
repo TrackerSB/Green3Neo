@@ -4,9 +4,13 @@ pub mod logging;
 pub mod paths;
 pub mod profile_manager;
 
-mod profile;
 pub mod system_profile;
 pub mod user_profile;
+
+#[flutter_rust_bridge::frb(ignore)]
+mod internal {
+    include!("internal/mod.rs");
+}
 
 pub use database_types::connection_description::ConnectionDescription;
 pub use database_types::connection_description::DatabaseBackend;

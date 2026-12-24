@@ -1,17 +1,10 @@
-use std::{
-    collections::HashSet,
-    path::{Path, PathBuf},
-};
-
-use backend_paths::paths::get_user_config_dir;
-use config::{FileFormat, FileStoredFormat};
-use database_types::connection_description::ConnectionDescription;
+use std::{collections::HashSet, path::{Path, PathBuf}};
 use log::warn;
-use sepa_types::creditor::Creditor;
 use serde::{Deserialize, Serialize};
+use database_types::connection_description::ConnectionDescription;
+use sepa_types::creditor::Creditor;
 
-use super::feature::{Feature, get_feature_description};
-use super::profile::{load_profile_from_path, normalize_profile_features, save_profile_to_path};
+use super::feature::{Feature, get_feature_description, normalize_profile_features};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -23,36 +16,24 @@ pub struct UserProfile {
 
 impl UserProfile {
     fn normalize_features(&mut self) -> HashSet<Feature> {
-        normalize_profile_features(&mut self.requested_features, &HashSet::new(), |feature| {
-            !get_feature_description(feature.clone()).is_system_feature
-        })
+        normalize_profile_features(&mut self.requested_features, &HashSet::new(),
+            |feature| !get_feature_description(feature.clone()).is_system_feature)
     }
 }
-
-static PROFILE_CONFIG_FILE_STEM: &str = "profile";
-static PROFILE_CONFIG_FILE_FORMAT: FileFormat = FileFormat::Toml;
 
 pub(super) fn get_user_profile_config_path() -> PathBuf {
-    get_user_config_dir()
-        .join(PROFILE_CONFIG_FILE_STEM)
-        .with_extension(PROFILE_CONFIG_FILE_FORMAT.file_extensions()[0])
+    super::internal::user_profile_config_path()
 }
 
-pub(super) fn load_user_profile_from_path(config_save_path: &Path) -> Option<UserProfile> {
-    let mut profile: UserProfile = load_profile_from_path(config_save_path, "profile")?;
-    let added_features = profile.normalize_features();
-    if !added_features.is_empty() {
-        warn!(
-            "Added required profile features {:?} while loading profile",
-            added_features
-        );
-    }
-
+pub(super) fn load_user_profile_from_path(path: &Path) -> Option<UserProfile> {
+    let mut profile: UserProfile = super::internal::load_profile_from_path(path, "profile")?;
+    let added = profile.normalize_features();
+    if !added.is_empty() { warn!("Added required profile features {:?} while loading profile", added); }
     Some(profile)
 }
 
-pub(super) fn save_user_profile_to_path(profile: UserProfile, config_save_path: &Path) {
-    save_profile_to_path(profile, config_save_path, "profile");
+pub(super) fn save_user_profile_to_path(profile: UserProfile, path: &Path) {
+    super::internal::save_profile_to_path(profile, path, "profile");
 }
 
 #[cfg(test)]
