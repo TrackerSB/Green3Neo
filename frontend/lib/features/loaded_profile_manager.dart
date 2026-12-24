@@ -9,10 +9,8 @@ import 'package:green3neo/features/frontend_feature.dart';
 import 'package:green3neo/interface/backend_api/api.dart' as backend_api;
 import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/backend_api/api/profile_manager.dart';
-import 'package:green3neo/interface/backend_api/system_profile.dart'
-    as backend_api;
-import 'package:green3neo/interface/backend_api/user_profile.dart'
-    as backend_api;
+import 'package:green3neo/interface/backend_api/api/system_profile.dart';
+import 'package:green3neo/interface/backend_api/api/user_profile.dart';
 import 'package:green3neo/interface/database_api/api.dart';
 import 'package:green3neo/interface/sepa_api/api.dart';
 import 'package:injectable/injectable.dart';
@@ -27,20 +25,18 @@ class LoadedProfileManager with _$LoadedProfileManager {
    */
   @override
   // ignore: override_on_non_overriding_member
-  backend_api.UserProfile userProfile;
+  UserProfile userProfile;
   @override
   // ignore: override_on_non_overriding_member
-  backend_api.SystemProfile systemProfile;
+  SystemProfile systemProfile;
 
   @visibleForTesting
   LoadedProfileManager.create({
-    backend_api.UserProfile? userProfile,
-    backend_api.SystemProfile? systemProfile,
-  }) : userProfile =
-           userProfile ?? const backend_api.UserProfile(requestedFeatures: {}),
+    UserProfile? userProfile,
+    SystemProfile? systemProfile,
+  }) : userProfile = userProfile ?? const UserProfile(requestedFeatures: {}),
        systemProfile =
-           systemProfile ??
-           const backend_api.SystemProfile(requestedFeatures: {});
+           systemProfile ?? const SystemProfile(requestedFeatures: {});
 
   ConnectionDescription? get databaseConnection {
     final backend_api.ConnectionDescription? connection =
@@ -83,7 +79,7 @@ class LoadedProfileManager with _$LoadedProfileManager {
   }
 
   void updateCreditor(Creditor creditor) {
-    userProfile = backend_api.UserProfile(
+    userProfile = UserProfile(
       creditor: backend_api.Creditor(
         name: backend_api.Name(value: creditor.name.value),
         id: backend_api.CreditorID(value: creditor.id.value),

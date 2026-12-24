@@ -7,9 +7,9 @@ import 'package:green3neo/interface/backend_api/api/feature.dart';
 import 'package:green3neo/interface/backend_api/api/profile_manager.dart';
 import 'package:green3neo/interface/backend_api/frb_generated.dart'
     as backend_generated;
-import 'package:green3neo/interface/backend_api/system_profile.dart'
+import 'package:green3neo/interface/backend_api/api/system_profile.dart'
     as backend_system_profile;
-import 'package:green3neo/interface/backend_api/user_profile.dart';
+import 'package:green3neo/interface/backend_api/api/user_profile.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakeBackendApi implements backend_generated.RustLibApi {

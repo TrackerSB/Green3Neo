@@ -1,6 +1,6 @@
 use crate::api::models;
-use crate::json_field_conversion::JsonFieldConversion;
-use crate::sql_stringifier::SqlStringifier;
+use crate::api::internal::JsonFieldConversion;
+use crate::api::internal::sql_stringifier::SqlStringifier;
 use database_types::connection_description::DatabaseBackend;
 use log::error;
 use log::warn;
@@ -9,12 +9,12 @@ use russh::ChannelMsg;
 use russh::client::Msg;
 use sea_query::QueryStatementWriter;
 
-pub struct SshConnection {
-    pub channel: Channel<Msg>,
+pub(super) struct SshConnection {
+    pub(super) channel: Channel<Msg>,
     // FIXME Type of shell required?
-    pub sql_login_command: String,
-    pub password: String,
-    pub backend: DatabaseBackend,
+    pub(super) sql_login_command: String,
+    pub(super) password: String,
+    pub(super) backend: DatabaseBackend,
 }
 
 struct FieldGenerator {
@@ -25,7 +25,7 @@ struct FieldGenerator {
 }
 
 impl SshConnection {
-    pub fn get_backend(&self) -> DatabaseBackend {
+    pub(super) fn get_backend(&self) -> DatabaseBackend {
         self.backend.clone()
     }
 
@@ -180,7 +180,7 @@ impl SshConnection {
         }
     }
 
-    pub async fn load_member<QueryType>(
+    pub(super) async fn load_member<QueryType>(
         &mut self,
         sql_query: QueryType,
     ) -> Option<Vec<models::Member>>
@@ -220,7 +220,7 @@ impl SshConnection {
         })?
     }
 
-    pub async fn execute_sql<QueryType>(&mut self, sql_query: QueryType) -> Option<usize>
+    pub(super) async fn execute_sql<QueryType>(&mut self, sql_query: QueryType) -> Option<usize>
     where
         DatabaseBackend: SqlStringifier<QueryType>,
     {

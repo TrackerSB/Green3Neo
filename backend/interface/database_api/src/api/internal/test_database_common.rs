@@ -11,9 +11,10 @@ use sqlx::MySql;
 use sqlx::Postgres;
 use sqlx::{Database, Pool, any::install_default_drivers, pool::PoolConnection};
 
-use crate::{connection::get_connection, db_connection::DbConnection};
+use super::connection::get_connection;
+use super::db_connection::DbConnection;
 
-pub trait GetCurrentDBName {
+pub(super) trait GetCurrentDBName {
     async fn get_current_db_name(connection: &mut PoolConnection<Self>) -> String
     where
         Self: Database;
@@ -86,7 +87,7 @@ fn read_connection_from_environment() -> ConnectionDescription {
     }
 }
 
-pub async fn setup_test<DB>(sqlx_pool: Pool<DB>) -> DbConnection
+pub(super) async fn setup_test<DB>(sqlx_pool: Pool<DB>) -> DbConnection
 where
     DB: Database + GetCurrentDBName,
 {
@@ -124,6 +125,6 @@ where
     connection
 }
 
-pub fn tear_down(expected_num_severe_messages: usize) {
+pub(super) fn tear_down(expected_num_severe_messages: usize) {
     testing::tear_down(expected_num_severe_messages);
 }

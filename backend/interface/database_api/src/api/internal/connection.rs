@@ -1,4 +1,4 @@
-use crate::orm_connection::OrmConnection;
+use crate::api::internal::orm_connection::OrmConnection;
 use database_types::connection_description::DatabaseBackend;
 use database_types::connection_description::{ConnectionDescription, SshTunnelDescription};
 use diesel::Connection;
@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use russh::client;
 
-use crate::db_connection::DbConnection;
-use crate::ssh_connection::SshConnection;
+use crate::api::internal::db_connection::DbConnection;
+use crate::api::internal::ssh_connection::SshConnection;
 
 struct SshClient {}
 
@@ -88,7 +88,7 @@ async fn setup_ssh_client(description: &SshTunnelDescription) -> Option<client::
     return Some(ssh_session);
 }
 
-pub async fn get_connection(connection: ConnectionDescription) -> Option<DbConnection> {
+pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<DbConnection> {
     let db_host = connection.host;
     let db_port = connection.port;
 

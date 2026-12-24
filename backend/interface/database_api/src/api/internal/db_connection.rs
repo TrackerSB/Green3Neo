@@ -1,25 +1,23 @@
 use database_types::connection_description::DatabaseBackend;
 use sea_query::QueryStatementWriter;
 
-use crate::{
-    api::models, orm_connection::OrmConnection, sql_stringifier::SqlStringifier,
-    ssh_connection::SshConnection,
-};
+use crate::api::models;
+use super::{orm_connection::OrmConnection, sql_stringifier::SqlStringifier, ssh_connection::SshConnection};
 
-pub enum DbConnection {
+pub(super) enum DbConnection {
     OrmBased(OrmConnection),
     SshBased(SshConnection),
 }
 
 impl DbConnection {
-    pub fn get_backend(&self) -> DatabaseBackend {
+    fn get_backend(&self) -> DatabaseBackend {
         return match self {
             Self::OrmBased(connection) => connection.get_backend(),
             Self::SshBased(connection) => connection.get_backend(),
         };
     }
 
-    pub async fn load_member<QueryType: QueryStatementWriter>(
+    pub(super) async fn load_member<QueryType: QueryStatementWriter>(
         &mut self,
         sql_query: QueryType,
     ) -> Option<Vec<models::Member>>
@@ -33,7 +31,7 @@ impl DbConnection {
         };
     }
 
-    pub async fn execute_sql<QueryType>(&mut self, sql_query: QueryType) -> Option<usize>
+    pub(super) async fn execute_sql<QueryType>(&mut self, sql_query: QueryType) -> Option<usize>
     where
         DatabaseBackend: SqlStringifier<QueryType>,
     {
