@@ -1,10 +1,16 @@
+// Document generation.
 mod generation;
-mod init;
+
+// Generated SEPA schema types.
 #[allow(clippy::all)]
 mod schemas;
+
+// Startup and utility modules.
+mod init;
 mod transliteration;
 mod validation;
 
+// Schema tests.
 #[cfg(test)]
 mod schemas_test;
 
@@ -12,6 +18,7 @@ use chrono::NaiveDateTime;
 use sepa_types::{creditor::Creditor, message_id::MessageID, transaction::Transaction};
 use std::io::Error;
 
+// API-facing operation wrappers.
 pub(super) fn generate_sepa_document(
     message_id: MessageID,
     collection_date_utc: NaiveDateTime,

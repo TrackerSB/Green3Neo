@@ -1,15 +1,16 @@
+// Frontend API modules (keep their paths stable for generated Flutter imports).
 pub mod generation;
 pub mod init;
 pub mod transliteration;
 pub mod validation;
 
+// Rust implementation and generated schema, excluded from FRB parsing.
 #[flutter_rust_bridge::frb(ignore)]
 mod internal {
     include!("internal/mod.rs");
 }
 
-use chrono::NaiveDateTime;
-use flutter_rust_bridge::frb;
+// Shared SEPA types exposed through the API.
 pub use sepa_types::creditor::Creditor;
 pub use sepa_types::creditor_id::CreditorID;
 pub use sepa_types::debitor::Debitor;
@@ -20,6 +21,10 @@ pub use sepa_types::message_id::MessageID;
 pub use sepa_types::name::Name;
 pub use sepa_types::purpose::Purpose;
 pub use sepa_types::transaction::Transaction;
+
+// FRB mirror declarations for shared SEPA types.
+use chrono::NaiveDateTime;
+use flutter_rust_bridge::frb;
 
 #[frb(mirror(Creditor))]
 pub struct _Creditor {

@@ -1,3 +1,4 @@
+// Profile persistence helpers.
 mod profile;
 mod system_profile;
 mod user_profile;
@@ -5,6 +6,7 @@ mod user_profile;
 use std::path::{Path, PathBuf};
 use serde::{Serialize, de::DeserializeOwned};
 
+// Profile file paths and generic serialization operations.
 pub(super) fn system_profile_config_path() -> PathBuf {
     system_profile::get_config_path()
 }

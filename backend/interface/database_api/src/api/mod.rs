@@ -1,14 +1,20 @@
+// Frontend API modules (keep their paths stable for generated Flutter imports).
 pub mod init;
 pub mod member;
 pub mod models;
+
+// Rust implementation, excluded from FRB parsing.
 #[flutter_rust_bridge::frb(ignore)]
 mod internal {
     include!("internal/mod.rs");
 }
 
+// Shared database connection types exposed through the API.
 pub use database_types::connection_description::ConnectionDescription;
 pub use database_types::connection_description::DatabaseBackend;
 pub use database_types::connection_description::SshTunnelDescription;
+
+// FRB mirror declarations for the shared connection types.
 use flutter_rust_bridge::frb;
 
 #[frb(mirror(DatabaseBackend))]
