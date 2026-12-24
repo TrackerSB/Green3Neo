@@ -1,6 +1,10 @@
 pub mod init;
 pub mod member;
 pub mod models;
+#[flutter_rust_bridge::frb(ignore)]
+mod internal {
+    include!("internal/mod.rs");
+}
 
 pub use database_types::connection_description::ConnectionDescription;
 pub use database_types::connection_description::DatabaseBackend;
