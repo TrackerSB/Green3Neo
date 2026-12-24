@@ -58,19 +58,19 @@ mod test {
 
     async fn test_get_all(mut connection: DbConnection) -> sqlx::Result<()> {
         let query = Query::select().column(Asterisk).from("member").to_owned();
-        let _ = connection.load_member(query).await;
+        assert!(connection.load_member(query).await.is_some());
         test_database_common::tear_down(0);
         Ok(())
     }
 
     #[cfg(feature = "postgres")]
-    #[sqlx::test]
+    #[sqlx::test(fixtures("../../../../../../tasks/resources/member_table.sql"))]
     async fn test_get_all_pg(pool: PgPool) -> sqlx::Result<()> {
         test_get_all(setup_test(pool).await).await
     }
 
     #[cfg(feature = "mysql")]
-    #[sqlx::test]
+    #[sqlx::test(fixtures("../../../../../../tasks/resources/member_table.sql"))]
     async fn test_get_all_mysql(pool: MySqlPool) -> sqlx::Result<()> {
         test_get_all(setup_test(pool).await).await
     }
