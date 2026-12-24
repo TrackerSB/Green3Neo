@@ -1,5 +1,6 @@
 mod generation;
 mod init;
+#[allow(clippy::all)]
 mod schemas;
 mod transliteration;
 mod validation;
