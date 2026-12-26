@@ -12,7 +12,7 @@ pub(super) struct SshConnection {
     pub(super) ssh_client: client::Handle<super::connection::SshClient>,
     // FIXME Type of shell required?
     pub(super) sql_login_command: String,
-    pub(super) password: String,
+    pub(super) password: Option<String>,
     pub(super) backend: DatabaseBackend,
 }
 
@@ -163,9 +163,10 @@ impl SshConnection {
         match sql_login_result {
             Ok(_) => {
                 // FIXME Check all write results
-                let _password_write_result = channel
-                    .data(format!("{}\n", self.password).as_bytes())
-                    .await;
+                if let Some(password) = &self.password {
+                    let _password_write_result =
+                        channel.data(format!("{password}\n").as_bytes()).await;
+                }
                 let _sql_query_write_result =
                     channel.data(format!("{};\n", sql_query).as_bytes()).await;
                 let _eof_write_result = channel.eof().await;

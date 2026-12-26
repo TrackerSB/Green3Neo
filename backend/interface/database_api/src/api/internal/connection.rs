@@ -109,13 +109,14 @@ pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<
                 // FIXME What about character set?
                 sql_login_command: format!(
                     // NOTE stderr contains "Password for user XY:" resulting in a warning making the test fail
-                    "psql -d {database} -h {host} -p {port} -U {user} -W 2>/dev/null",
+                    "psql -A -F '{tab}' -P footer=off -d {database} -h {host} -p {port} -U {user} -W 2>/dev/null",
+                    tab = "\t",
                     host = db_host,
                     port = db_port,
                     user = connection.user,
                     database = connection.name
                 ),
-                password: connection.password,
+                password: Some(connection.password),
                 backend: connection.backend,
             },
             // FIXME What about mariadb?
@@ -123,14 +124,14 @@ pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<
             DatabaseBackend::MySql => SshConnection {
                 ssh_client,
                 sql_login_command: format!(
-                    // NOTE stderr contains "Enter password:" resulting in a warning making the test fail
-                    "mysql --default-character-set=utf8mb4 -B {database} -h {host} -P {port} -u {user} -p 2>/dev/null",
+                    "MYSQL_PWD={password} mysql --default-character-set=utf8mb4 -B {database} -h {host} -P {port} -u {user} 2>/dev/null",
+                    password = shell_quote(&connection.password),
                     host = db_host,
                     port = db_port,
                     user = connection.user,
                     database = connection.name
                 ),
-                password: connection.password,
+                password: None,
                 backend: connection.backend,
             },
         }));
@@ -188,4 +189,8 @@ pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<
             return None;
         }
     }
+}
+
+fn shell_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
 }
