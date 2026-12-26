@@ -15,7 +15,7 @@ use russh::client;
 use crate::api::internal::db_connection::DbConnection;
 use crate::api::internal::ssh_connection::SshConnection;
 
-struct SshClient {}
+pub(super) struct SshClient {}
 
 impl client::Handler for SshClient {
     type Error = russh::Error;
@@ -102,46 +102,38 @@ pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<
         }
 
         let ssh_client = opt_ssh_client.unwrap();
-        let opt_channel = ssh_client.channel_open_session().await;
-
-        return match opt_channel {
-            Ok(channel) => Some(DbConnection::SshBased(match connection.backend {
-                #[cfg(feature = "postgres")]
-                DatabaseBackend::PostgreSql => SshConnection {
-                    channel,
-                    // FIXME What about character set?
-                    sql_login_command: format!(
-                        // NOTE stderr contains "Password for user XY:" resulting in a warning making the test fail
-                        "psql -d {database} -h {host} -p {port} -U {user} -W 2>/dev/null",
-                        host = db_host,
-                        port = db_port,
-                        user = connection.user,
-                        database = connection.name
-                    ),
-                    password: connection.password,
-                    backend: connection.backend,
-                },
-                // FIXME What about mariadb?
-                #[cfg(feature = "mysql")]
-                DatabaseBackend::MySql => SshConnection {
-                    channel,
-                    sql_login_command: format!(
-                        // NOTE stderr contains "Enter password:" resulting in a warning making the test fail
-                        "mysql --default-character-set=utf8mb4 -B {database} -h {host} -P {port} -u {user} -p 2>/dev/null",
-                        host = db_host,
-                        port = db_port,
-                        user = connection.user,
-                        database = connection.name
-                    ),
-                    password: connection.password,
-                    backend: connection.backend,
-                },
-            })),
-            Err(error) => {
-                error!("Could not create SSH session due '{}'", error);
-                return None;
-            }
-        };
+        return Some(DbConnection::SshBased(match connection.backend {
+            #[cfg(feature = "postgres")]
+            DatabaseBackend::PostgreSql => SshConnection {
+                ssh_client,
+                // FIXME What about character set?
+                sql_login_command: format!(
+                    // NOTE stderr contains "Password for user XY:" resulting in a warning making the test fail
+                    "psql -d {database} -h {host} -p {port} -U {user} -W 2>/dev/null",
+                    host = db_host,
+                    port = db_port,
+                    user = connection.user,
+                    database = connection.name
+                ),
+                password: connection.password,
+                backend: connection.backend,
+            },
+            // FIXME What about mariadb?
+            #[cfg(feature = "mysql")]
+            DatabaseBackend::MySql => SshConnection {
+                ssh_client,
+                sql_login_command: format!(
+                    // NOTE stderr contains "Enter password:" resulting in a warning making the test fail
+                    "mysql --default-character-set=utf8mb4 -B {database} -h {host} -P {port} -u {user} -p 2>/dev/null",
+                    host = db_host,
+                    port = db_port,
+                    user = connection.user,
+                    database = connection.name
+                ),
+                password: connection.password,
+                backend: connection.backend,
+            },
+        }));
     }
 
     match connection.backend {

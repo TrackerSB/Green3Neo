@@ -1,16 +1,15 @@
-use crate::api::models;
 use crate::api::internal::JsonFieldConversion;
 use crate::api::internal::sql_stringifier::SqlStringifier;
+use crate::api::models;
 use database_types::connection_description::DatabaseBackend;
 use log::error;
 use log::warn;
-use russh::Channel;
 use russh::ChannelMsg;
-use russh::client::Msg;
+use russh::client::{self, Msg};
 use sea_query::QueryStatementWriter;
 
 pub(super) struct SshConnection {
-    pub(super) channel: Channel<Msg>,
+    pub(super) ssh_client: client::Handle<super::connection::SshClient>,
     // FIXME Type of shell required?
     pub(super) sql_login_command: String,
     pub(super) password: String,
@@ -36,12 +35,12 @@ impl SshConnection {
             .collect()
     }
 
-    async fn read_channel_output(&mut self) -> Vec<String> {
+    async fn read_channel_output(&self, channel: &mut russh::Channel<Msg>) -> Vec<String> {
         let mut opt_exit_status = None;
         let mut stdout_buffer = Vec::new();
         let mut stderr_buffer = Vec::new();
         loop {
-            let Some(message) = self.channel.wait().await else {
+            let Some(message) = channel.wait().await else {
                 break;
             };
             match message {
@@ -52,7 +51,7 @@ impl SshConnection {
             }
         }
 
-        let close_result = self.channel.close().await;
+        let close_result = channel.close().await;
         match close_result {
             Ok(_) => {}
             Err(error) => error!("Closing SSH channel failed due '{}'", error),
@@ -153,24 +152,25 @@ impl SshConnection {
 
     // Return row major cells, i.e. a vector of rows, where each row is a vector of coloumns
     async fn read_cells(&mut self, sql_query: String) -> Option<Vec<Vec<String>>> {
-        let sql_login_result = self
-            .channel
-            .exec(true, self.sql_login_command.as_bytes())
-            .await;
+        let mut channel = match self.ssh_client.channel_open_session().await {
+            Ok(channel) => channel,
+            Err(error) => {
+                error!("Could not create SSH session due '{}'", error);
+                return None;
+            }
+        };
+        let sql_login_result = channel.exec(true, self.sql_login_command.as_bytes()).await;
         match sql_login_result {
             Ok(_) => {
                 // FIXME Check all write results
-                let _password_write_result = self
-                    .channel
+                let _password_write_result = channel
                     .data(format!("{}\n", self.password).as_bytes())
                     .await;
-                let _sql_query_write_result = self
-                    .channel
-                    .data(format!("{};\n", sql_query).as_bytes())
-                    .await;
-                let _eof_write_result = self.channel.eof().await;
+                let _sql_query_write_result =
+                    channel.data(format!("{};\n", sql_query).as_bytes()).await;
+                let _eof_write_result = channel.eof().await;
 
-                let channel_output_lines = self.read_channel_output().await;
+                let channel_output_lines = self.read_channel_output(&mut channel).await;
                 Some(Self::split_sql_cells(channel_output_lines))
             }
             Err(error) => {
