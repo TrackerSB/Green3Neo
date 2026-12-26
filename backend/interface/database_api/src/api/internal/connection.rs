@@ -108,15 +108,15 @@ pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<
                 ssh_client,
                 // FIXME What about character set?
                 sql_login_command: format!(
-                    // NOTE stderr contains "Password for user XY:" resulting in a warning making the test fail
-                    "psql -A -F '{tab}' -P footer=off -d {database} -h {host} -p {port} -U {user} -W 2>/dev/null",
+                    "PGPASSWORD={password} psql -A -F '{tab}' -P footer=off -d {database} -h {host} -p {port} -U {user}",
+                    password = shell_quote(&connection.password),
                     tab = "\t",
                     host = db_host,
                     port = db_port,
                     user = connection.user,
                     database = connection.name
                 ),
-                password: Some(connection.password),
+                password: None,
                 backend: connection.backend,
             },
             // FIXME What about mariadb?
@@ -124,7 +124,7 @@ pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<
             DatabaseBackend::MySql => SshConnection {
                 ssh_client,
                 sql_login_command: format!(
-                    "MYSQL_PWD={password} mysql --default-character-set=utf8mb4 -B {database} -h {host} -P {port} -u {user} 2>/dev/null",
+                    "MYSQL_PWD={password} mysql --default-character-set=utf8mb4 -B {database} -h {host} -P {port} -u {user}",
                     password = shell_quote(&connection.password),
                     host = db_host,
                     port = db_port,

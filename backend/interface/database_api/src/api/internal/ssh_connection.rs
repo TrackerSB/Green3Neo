@@ -57,24 +57,17 @@ impl SshConnection {
             Err(error) => error!("Closing SSH channel failed due '{}'", error),
         }
 
-        if opt_exit_status.is_none() {
-            warn!(
-                "Command '{}' finished without exit code",
-                self.sql_login_command
-            );
-        }
-        let exit_status = opt_exit_status.unwrap();
-        if exit_status != 0 {
-            error!(
-                "Command '{}' finished with exit code '{}'",
-                self.sql_login_command, exit_status
-            );
+        match opt_exit_status {
+            Some(0) => {}
+            Some(exit_status) => {
+                error!("Database client command finished with exit code '{exit_status}'");
+            }
+            None => warn!("Database client command finished without an exit code"),
         }
 
         if !stderr_buffer.is_empty() {
-            warn!(
-                "Command '{}' yielded stderr: '{}'",
-                self.sql_login_command,
+            error!(
+                "Database client command yielded stderr: '{}'",
                 String::from_utf8_lossy(&stderr_buffer)
             );
         }
