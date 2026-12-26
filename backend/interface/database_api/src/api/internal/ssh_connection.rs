@@ -12,7 +12,6 @@ pub(super) struct SshConnection {
     pub(super) ssh_client: client::Handle<super::connection::SshClient>,
     // FIXME Type of shell required?
     pub(super) sql_login_command: String,
-    pub(super) sql_execute_option: &'static str,
     pub(super) backend: DatabaseBackend,
 }
 
@@ -152,15 +151,12 @@ impl SshConnection {
                 return None;
             }
         };
-        let sql_command = format!(
-            "{} {} {}",
-            self.sql_login_command,
-            self.sql_execute_option,
-            shell_quote(&sql_query)
-        );
-        let sql_login_result = channel.exec(true, sql_command.as_bytes()).await;
+        let sql_login_result = channel.exec(true, self.sql_login_command.as_bytes()).await;
         match sql_login_result {
             Ok(_) => {
+                let _sql_query_write_result =
+                    channel.data(format!("{sql_query};\n").as_bytes()).await;
+                let _eof_write_result = channel.eof().await;
                 let channel_output_lines = self.read_channel_output(&mut channel).await;
                 Some(Self::split_sql_cells(channel_output_lines))
             }
@@ -220,8 +216,4 @@ impl SshConnection {
             .await
             .map(|cells| cells.len())
     }
-}
-
-fn shell_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "'\\''"))
 }
