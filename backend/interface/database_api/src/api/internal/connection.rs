@@ -116,6 +116,7 @@ pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<
                     user = connection.user,
                     database = connection.name
                 ),
+                sql_execute_option: "-c",
                 backend: connection.backend,
             },
             // FIXME What about mariadb?
@@ -130,6 +131,7 @@ pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<
                     user = connection.user,
                     database = connection.name
                 ),
+                sql_execute_option: "-e",
                 backend: connection.backend,
             },
         }));
