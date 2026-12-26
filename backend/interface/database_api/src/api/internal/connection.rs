@@ -116,7 +116,6 @@ pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<
                     user = connection.user,
                     database = connection.name
                 ),
-                password: None,
                 backend: connection.backend,
             },
             // FIXME What about mariadb?
@@ -131,7 +130,6 @@ pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<
                     user = connection.user,
                     database = connection.name
                 ),
-                password: None,
                 backend: connection.backend,
             },
         }));
