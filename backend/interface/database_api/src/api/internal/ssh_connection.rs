@@ -2,6 +2,7 @@ use crate::api::internal::JsonFieldConversion;
 use crate::api::internal::sql_stringifier::SqlStringifier;
 use crate::api::models;
 use database_types::connection_description::DatabaseBackend;
+use log::debug;
 use log::error;
 use log::warn;
 use russh::ChannelMsg;
@@ -176,6 +177,7 @@ impl SshConnection {
         DatabaseBackend: SqlStringifier<QueryType>,
     {
         let sql_query_string = self.get_backend().to_sql_string(sql_query);
+        warn!("SQL query string: {}", sql_query_string);
         self.read_cells(sql_query_string).await.map(|cells| {
             let cells_split = cells.split_first();
 
