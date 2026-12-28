@@ -180,7 +180,7 @@ impl SshConnection {
             let cells_split = cells.split_first();
 
             if cells_split.is_none() {
-                error!("Could not create objects since column names could not be determined");
+                error!("Could not create objects since column names could not be determined since returned cells are empty");
                 return None;
             }
 
