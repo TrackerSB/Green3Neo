@@ -194,6 +194,9 @@ impl SshConnection {
     {
         let sql_query_string = self.get_backend().to_sql_string(sql_query);
         self.read_cells(sql_query_string).await.map(|cells| {
+            /* NOTE 2026-12-28: In case of an empty result (zero rows) not even the column names may be reported
+             * (e.g. mysql)
+             */
             if cells.is_empty() {
                 return Some(vec![]);
             }
