@@ -18,7 +18,8 @@ runs:
       shell: bash
     - name: Restart SSH server and verify settings
       run: |
-        sudo service ssh restart
+        sudo systemctl disable --now ssh.socket || true
+        sudo systemctl restart ssh.service
         sudo sshd -T | grep -x 'permitrootlogin yes' >/dev/null
         sudo sshd -T | grep -x 'passwordauthentication yes' >/dev/null
         sudo sshd -T | grep -Fx "port $SSH_PORT" >/dev/null
