@@ -8,7 +8,7 @@ on:
       - main
 jobs:
   Test-Backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -24,10 +24,9 @@ jobs:
       - uses: ./.github/actions/prepare-backend-build
       - name: Set environment variables for SSH
         if: ${{ matrix.over-ssh }}
-        # FIXME Do not duplicate server information. Receive it from SSH setup action instead
         run: |
           echo "SSH_HOST=127.0.0.1" >> $GITHUB_ENV
-          echo "SSH_PORT=22" >> $GITHUB_ENV
+          echo "SSH_PORT=2222" >> $GITHUB_ENV
           echo "SSH_USER=root" >> $GITHUB_ENV
           echo "SSH_PASSWORD=safeRootPassword" >> $GITHUB_ENV
         shell: bash
@@ -61,7 +60,7 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
   Test-Frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: TrackerSB/Green3Neo-Prepare-Action@a9a0a3cc1c9fff98990c4c25d0ec55c67e9c35c1
       - uses: ./.github/actions/prepare-application-build
@@ -91,7 +90,7 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
   Publish-Test-Results:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [Test-Backend, Test-Frontend]
     permissions:
       checks: write

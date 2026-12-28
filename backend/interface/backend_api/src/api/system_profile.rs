@@ -1,15 +1,8 @@
-use std::{
-    collections::HashSet,
-    path::{Path, PathBuf},
-};
-
-use backend_paths::paths::get_user_config_dir;
-use config::{FileFormat, FileStoredFormat};
+use std::{collections::HashSet, path::{Path, PathBuf}};
 use log::warn;
 use serde::{Deserialize, Serialize};
 
-use crate::api::feature::{ALWAYS_ON_FEATURES, Feature, get_feature_description};
-use crate::profile::{load_profile_from_path, normalize_profile_features, save_profile_to_path};
+use super::feature::{ALWAYS_ON_FEATURES, Feature, get_feature_description, normalize_profile_features};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -19,38 +12,26 @@ pub struct SystemProfile {
 
 impl SystemProfile {
     fn normalize_features(&mut self) -> HashSet<Feature> {
-        normalize_profile_features(
-            &mut self.requested_features,
-            &ALWAYS_ON_FEATURES,
-            |feature| get_feature_description(feature.clone()).is_system_feature,
-        )
+        normalize_profile_features(&mut self.requested_features, &ALWAYS_ON_FEATURES,
+            |feature| get_feature_description(feature.clone()).is_system_feature)
     }
 }
 
-static SYSTEM_PROFILE_CONFIG_FILE_STEM: &str = "system_profile";
-static SYSTEM_PROFILE_CONFIG_FILE_FORMAT: FileFormat = FileFormat::Toml;
 
-pub(crate) fn get_system_profile_config_path() -> PathBuf {
-    get_user_config_dir()
-        .join(SYSTEM_PROFILE_CONFIG_FILE_STEM)
-        .with_extension(SYSTEM_PROFILE_CONFIG_FILE_FORMAT.file_extensions()[0])
+pub(super) fn get_system_profile_config_path() -> PathBuf {
+    super::internal::system_profile_config_path()
 }
 
-pub(crate) fn load_system_profile_from_path(config_save_path: &Path) -> Option<SystemProfile> {
-    let mut profile: SystemProfile = load_profile_from_path(config_save_path, "system profile")?;
-    let added_features = profile.normalize_features();
-    if !added_features.is_empty() {
-        warn!(
-            "Added required system features {:?} while loading system profile",
-            added_features
-        );
-    }
-
+pub(super) fn load_system_profile_from_path(path: &Path) -> Option<SystemProfile> {
+    let mut profile: SystemProfile =
+        super::internal::load_profile_from_path(path, "system profile")?;
+    let added = profile.normalize_features();
+    if !added.is_empty() { warn!("Added required system features {:?} while loading system profile", added); }
     Some(profile)
 }
 
-pub(crate) fn save_system_profile_to_path(profile: SystemProfile, config_save_path: &Path) {
-    save_profile_to_path(profile, config_save_path, "system profile");
+pub(super) fn save_system_profile_to_path(profile: SystemProfile, path: &Path) {
+    super::internal::save_profile_to_path(profile, path, "system profile");
 }
 
 #[cfg(test)]
@@ -61,8 +42,8 @@ mod tests {
         sync::atomic::{AtomicUsize, Ordering},
     };
 
+    use super::super::feature::{ALWAYS_ON_FEATURES, Feature};
     use super::{SystemProfile, load_system_profile_from_path, save_system_profile_to_path};
-    use crate::api::feature::{ALWAYS_ON_FEATURES, Feature};
 
     struct TestSystemProfilePath {
         path: PathBuf,

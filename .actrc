@@ -1,2 +1,3 @@
 --reuse
 -e .actevent.json
+-P ubuntu-26.04=catthehacker/ubuntu:full-26.04

@@ -19,9 +19,9 @@ runs:
       working-directory: ${{ github.workspace }}/backend
       run: |
         if [ "${{ env.BUILD_DB_PROTOCOL }}" = "postgres" ]; then
-          cargo install diesel_cli --no-default-features --features "postgres"
+          cargo install --force diesel_cli --no-default-features --features "postgres"
         elif [ "${{ env.BUILD_DB_PROTOCOL }}" = "mysql" ]; then
-          cargo install diesel_cli --no-default-features --features "mysql"
+          cargo install --force diesel_cli --no-default-features --features "mysql"
         else
           echo "Unsupported DB backend ${{ env.BUILD_DB_PROTOCOL }}"
           exit 1

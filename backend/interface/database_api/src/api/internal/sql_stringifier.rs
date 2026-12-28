@@ -5,7 +5,8 @@ use sea_query::MysqlQueryBuilder;
 use sea_query::PostgresQueryBuilder;
 use sea_query::{SelectStatement, TableCreateStatement, UpdateStatement};
 
-pub trait SqlStringifier<QueryType> {
+#[flutter_rust_bridge::frb(ignore)]
+pub(super) trait SqlStringifier<QueryType> {
     fn to_sql_string(&self, query: QueryType) -> String;
 }
 

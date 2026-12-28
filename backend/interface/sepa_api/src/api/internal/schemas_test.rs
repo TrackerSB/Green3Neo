@@ -1,5 +1,3 @@
-#[cfg(test)]
-mod test {
     use backend_testing::testing;
     use chrono::{NaiveDate, NaiveDateTime};
     use log::info;
@@ -14,7 +12,7 @@ mod test {
     use sepa_types::purpose::Purpose;
     use sepa_types::transaction::Transaction;
 
-    use crate::api::generation::generate_sepa_document;
+    use super::generation::generate_sepa_document;
 
     fn valid_inputs() -> (MessageID, NaiveDateTime, Creditor, Vec<Transaction>) {
         let message_id = MessageID {
@@ -166,4 +164,3 @@ mod test {
             std::io::ErrorKind::InvalidInput
         );
     }
-}
