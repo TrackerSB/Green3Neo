@@ -123,7 +123,7 @@ pub(super) async fn get_connection(connection: ConnectionDescription) -> Option<
             DatabaseBackend::MySql => SshConnection {
                 ssh_client,
                 sql_login_command: format!(
-                    "MYSQL_PWD={password} mysql --default-character-set=utf8mb4 -B {database} -h {host} -P {port} -u {user}",
+                    "MYSQL_PWD={password} mysql --no-defaults --default-character-set=utf8mb4 --batch --column-names {database} -h {host} -P {port} -u {user}",
                     password = shell_quote(&connection.password),
                     host = db_host,
                     port = db_port,
