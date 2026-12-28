@@ -194,13 +194,11 @@ impl SshConnection {
     {
         let sql_query_string = self.get_backend().to_sql_string(sql_query);
         self.read_cells(sql_query_string).await.map(|cells| {
-            let cells_split = cells.split_first();
-
-            if cells_split.is_none() {
-                error!("Could not create objects since column names could not be determined since returned cells are empty");
-                return None;
+            if cells.is_empty() {
+                return Some(vec![]);
             }
 
+            let cells_split = cells.split_first();
             let (column_names, rows) = cells_split.unwrap();
 
             let field_generators =
