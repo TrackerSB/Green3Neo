@@ -8,7 +8,7 @@ on:
       - main
 jobs:
   Run-App:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       DISPLAY: :99

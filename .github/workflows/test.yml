@@ -8,7 +8,7 @@ on:
       - main
 jobs:
   Test-Backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -61,7 +61,7 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
   Test-Frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: TrackerSB/Green3Neo-Prepare-Action@a9a0a3cc1c9fff98990c4c25d0ec55c67e9c35c1
       - uses: ./.github/actions/prepare-application-build
@@ -91,7 +91,7 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
   Publish-Test-Results:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [Test-Backend, Test-Frontend]
     permissions:
       checks: write
