@@ -11,8 +11,8 @@ runs:
       run: |
         sudo mkdir -p /var/run/sshd
         sudo mkdir -p /etc/ssh/sshd_config.d
-        echo "root:safeRootPassword" | sudo chpasswd
-        printf 'Port 2222\nPermitRootLogin yes\nPasswordAuthentication yes\n' \
+        printf '%s:%s\n' "$SSH_USER" "$SSH_PASSWORD" | sudo chpasswd
+        printf 'Port %s\nPermitRootLogin yes\nPasswordAuthentication yes\n' "$SSH_PORT" \
           | sudo tee /etc/ssh/sshd_config.d/00-green3neo-ci.conf
         sudo sshd -t
       shell: bash
@@ -21,14 +21,14 @@ runs:
         sudo service ssh restart
         sudo sshd -T | grep -x 'permitrootlogin yes' >/dev/null
         sudo sshd -T | grep -x 'passwordauthentication yes' >/dev/null
-        sudo sshd -T | grep -x 'port 2222' >/dev/null
-        if ! timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/2222' 2>/dev/null; then
-          echo 'sshd is not accepting TCP connections on 127.0.0.1:2222'
+        sudo sshd -T | grep -Fx "port $SSH_PORT" >/dev/null
+        if ! timeout 2 bash -c 'echo > "/dev/tcp/$SSH_HOST/$SSH_PORT"' 2>/dev/null; then
+          echo "sshd is not accepting TCP connections on $SSH_HOST:$SSH_PORT"
           sudo ss -lntp || true
           sudo service ssh status || true
           echo 'Checking sshd startup in the foreground:'
           sudo timeout 3 /usr/sbin/sshd -D -e || true
           exit 1
         fi
-        echo 'sshd accepts TCP connections on 127.0.0.1:2222'
+        echo "sshd accepts TCP connections on $SSH_HOST:$SSH_PORT"
       shell: bash
