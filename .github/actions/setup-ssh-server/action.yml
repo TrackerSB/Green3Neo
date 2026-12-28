@@ -12,7 +12,7 @@ runs:
         sudo mkdir -p /var/run/sshd
         sudo mkdir -p /etc/ssh/sshd_config.d
         echo "root:safeRootPassword" | sudo chpasswd
-        printf 'PermitRootLogin yes\nPasswordAuthentication yes\n' \
+        printf 'Port 2222\nPermitRootLogin yes\nPasswordAuthentication yes\n' \
           | sudo tee /etc/ssh/sshd_config.d/00-green3neo-ci.conf
         sudo sshd -t
       shell: bash
@@ -21,4 +21,5 @@ runs:
         sudo service ssh restart
         sudo sshd -T | grep -x 'permitrootlogin yes' >/dev/null
         sudo sshd -T | grep -x 'passwordauthentication yes' >/dev/null
+        sudo sshd -T | grep -x 'port 2222' >/dev/null
       shell: bash

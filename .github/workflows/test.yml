@@ -27,7 +27,7 @@ jobs:
         # FIXME Do not duplicate server information. Receive it from SSH setup action instead
         run: |
           echo "SSH_HOST=127.0.0.1" >> $GITHUB_ENV
-          echo "SSH_PORT=22" >> $GITHUB_ENV
+          echo "SSH_PORT=2222" >> $GITHUB_ENV
           echo "SSH_USER=root" >> $GITHUB_ENV
           echo "SSH_PASSWORD=safeRootPassword" >> $GITHUB_ENV
         shell: bash
