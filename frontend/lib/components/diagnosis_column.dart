@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:green3neo/interface/backend_api/api/logging.dart'
-    as backend_logging;
 import 'package:green3neo/localizer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:watch_it/watch_it.dart';
@@ -214,7 +212,7 @@ class _FileContentsWatch {
 
   Stream<String> _watchFile(String requestedPath) async* {
     final file = File(requestedPath).absolute;
-    yield await backend_logging.readFileContents(path: file.path);
+    yield await file.readAsString();
 
     await for (final event in Directory(file.parent.path).watch(
       events:
@@ -228,7 +226,7 @@ class _FileContentsWatch {
       }
 
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      yield await backend_logging.readFileContents(path: file.path);
+      yield await file.readAsString();
     }
   }
 

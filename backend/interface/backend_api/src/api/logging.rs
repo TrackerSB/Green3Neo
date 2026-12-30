@@ -35,7 +35,3 @@ pub fn current_log_file_path() -> String {
 
     path.to_string_lossy().into_owned()
 }
-
-pub fn read_file_contents(path: String) -> String {
-    fs::read_to_string(path).unwrap_or_default()
-}
