@@ -30,10 +30,5 @@ pub fn log_file_paths() -> String {
         })
         .collect();
 
-    paths.sort_by(|a, b| {
-        let a_is_current = a.contains("rCURRENT.log");
-        let b_is_current = b.contains("rCURRENT.log");
-        b_is_current.cmp(&a_is_current).then_with(|| a.cmp(b))
-    });
     paths.join("\0")
 }

@@ -7,11 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:watch_it/watch_it.dart';
 
 class DiagnosisColumn extends StatelessWidget {
-  const DiagnosisColumn({
+  DiagnosisColumn({
     super.key,
-    required this.filePaths,
+    required List<String> filePaths,
     required this.directoryPaths,
-  });
+  }) : filePaths = (filePaths.toList()..sort());
 
   /// Exact files whose contents are shown in the shared diagnosis list.
   final List<String> filePaths;
