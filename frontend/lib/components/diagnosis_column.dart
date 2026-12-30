@@ -56,6 +56,8 @@ class _LogEntryList extends StatelessWidget {
         .split('\n')
         .where((line) => line.trim().isNotEmpty)
         .map(_LogEntry.parse)
+        .toList()
+        .reversed
         .toList(growable: false);
 
     if (entries.isEmpty) {
