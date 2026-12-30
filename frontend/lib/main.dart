@@ -154,8 +154,18 @@ void main() async {
 class MainApp extends StatelessWidget {
   const MainApp({super.key});
 
-  static final Future<String> _currentLogFilePath = backend_logging
-      .currentLogFilePath();
+  static final Future<_DiagnosisPaths> _diagnosisPaths = backend_logging
+      .logFilePaths()
+      .then((encodedPaths) {
+        final filePaths = encodedPaths.isEmpty
+            ? <String>[]
+            : encodedPaths.split('\u0000');
+        final directoryPaths = filePaths
+            .map((path) => File(path).parent.path)
+            .toSet()
+            .toList(growable: false);
+        return _DiagnosisPaths(filePaths, directoryPaths);
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -201,8 +211,8 @@ class _MainPage extends WatchingWidget {
             .clamp(0.0, _maxDiagnosisDrawerWidth)
             .toDouble(),
         child: SafeArea(
-          child: FutureBuilder<String>(
-            future: MainApp._currentLogFilePath,
+          child: FutureBuilder<_DiagnosisPaths>(
+            future: MainApp._diagnosisPaths,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return Center(child: Text('${snapshot.error}'));
@@ -210,12 +220,16 @@ class _MainPage extends WatchingWidget {
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-              if (snapshot.data!.isEmpty) {
+              final paths = snapshot.data!;
+              if (paths.filePaths.isEmpty) {
                 return const Center(
                   child: Text('Current log file unavailable'), // FIXME Localize
                 );
               }
-              return DiagnosisColumn(initialPath: snapshot.data!);
+              return DiagnosisColumn(
+                filePaths: paths.filePaths,
+                directoryPaths: paths.directoryPaths,
+              );
             },
           ),
         ),
@@ -273,4 +287,11 @@ class _MainPage extends WatchingWidget {
       ),
     );
   }
+}
+
+class _DiagnosisPaths {
+  const _DiagnosisPaths(this.filePaths, this.directoryPaths);
+
+  final List<String> filePaths;
+  final List<String> directoryPaths;
 }

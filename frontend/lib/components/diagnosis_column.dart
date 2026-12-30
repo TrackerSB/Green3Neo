@@ -6,57 +6,158 @@ import 'package:green3neo/localizer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:watch_it/watch_it.dart';
 
-class DiagnosisColumn extends WatchingWidget {
-  DiagnosisColumn({super.key, required this.initialPath});
+class DiagnosisColumn extends StatelessWidget {
+  const DiagnosisColumn({
+    super.key,
+    required this.filePaths,
+    required this.directoryPaths,
+  });
 
-  final String initialPath;
-  final _FileContentsWatch _fileContentsWatch = _FileContentsWatch();
+  /// Exact files whose contents are shown in the shared diagnosis list.
+  final List<String> filePaths;
+
+  /// Directories monitored for changes; their contents are not read here.
+  final List<String> directoryPaths;
 
   @override
   Widget build(BuildContext context) {
-    final contents = watchStream<Stream<String>, String>(
-      null,
-      target: _fileContentsWatch.forPath(initialPath),
-      initialValue: '',
-    );
-
     return Material(
       elevation: 8,
       color: Theme.of(context).colorScheme.surface,
-      child: Column(
-        children: [
-          ListTile(
-            title: const Text('File path'), // FIXME Localize
-            subtitle: SelectableText(initialPath),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: contents.hasError
-                ? Center(child: Text('${contents.error}'))
-                : (contents.connectionState == ConnectionState.waiting
-                      ? const Center(child: CircularProgressIndicator())
-                      : _LogEntryList(content: contents.data ?? '')),
-          ),
-        ],
+      child: _CombinedLogFilesView(
+        filePaths: filePaths,
+        directoryPaths: directoryPaths,
       ),
     );
   }
 }
 
-class _LogEntryList extends StatelessWidget {
-  const _LogEntryList({required this.content});
+class _CombinedLogFilesView extends WatchingWidget {
+  _CombinedLogFilesView({
+    required this.filePaths,
+    required this.directoryPaths,
+  });
 
-  final String content;
+  final List<String> filePaths;
+  final List<String> directoryPaths;
+  final _MultipleFileContentsWatch _fileContentsWatch =
+      _MultipleFileContentsWatch();
 
   @override
   Widget build(BuildContext context) {
-    final entries = content
-        .split('\n')
-        .where((line) => line.trim().isNotEmpty)
-        .map(_LogEntry.parse)
-        .toList()
-        .reversed
-        .toList(growable: false);
+    final contents =
+        watchStream<Stream<Map<String, String>>, Map<String, String>>(
+          null,
+          target: _fileContentsWatch.forPaths(filePaths, directoryPaths),
+          initialValue: const <String, String>{},
+        );
+
+    return Column(
+      children: [
+        ListTile(
+          title: const Text('File paths'), // FIXME Localize
+          subtitle: SelectableText(filePaths.join('\n')),
+        ),
+        ListTile(
+          title: const Text('Directory paths'), // FIXME Localize
+          subtitle: SelectableText(directoryPaths.join('\n')),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: contents.hasError
+              ? Center(child: Text('${contents.error}'))
+              : (contents.connectionState == ConnectionState.waiting
+                    ? const Center(child: CircularProgressIndicator())
+                    : _LogEntryList(fileContents: contents.data ?? const {})),
+        ),
+      ],
+    );
+  }
+}
+
+class _MultipleFileContentsWatch {
+  String? _watchKey;
+  Stream<Map<String, String>>? _stream;
+
+  Stream<Map<String, String>> forPaths(
+    List<String> filePaths,
+    List<String> directoryPaths,
+  ) {
+    final key =
+        '${filePaths.join('\u0000')}\u0001${directoryPaths.join('\u0000')}';
+    if (_watchKey != key) {
+      _watchKey = key;
+      _stream = _watchFiles(filePaths, directoryPaths);
+    }
+    return _stream!;
+  }
+
+  Stream<Map<String, String>> _watchFiles(
+    List<String> filePaths,
+    List<String> directoryPaths,
+  ) async* {
+    yield await _readFiles(filePaths);
+    await for (final _ in _directoryEvents(directoryPaths)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      yield await _readFiles(filePaths);
+    }
+  }
+
+  Future<Map<String, String>> _readFiles(List<String> filePaths) async {
+    final contents = await Future.wait(
+      filePaths.map((path) => File(path).readAsString()),
+    );
+    return Map<String, String>.unmodifiable({
+      for (var index = 0; index < filePaths.length; index++)
+        filePaths[index]: contents[index],
+    });
+  }
+
+  Stream<FileSystemEvent> _directoryEvents(List<String> directoryPaths) =>
+      Stream<FileSystemEvent>.multi((controller) {
+        final subscriptions = directoryPaths
+            .map(
+              (path) => Directory(path)
+                  .watch(
+                    events:
+                        FileSystemEvent.modify |
+                        FileSystemEvent.create |
+                        FileSystemEvent.delete,
+                  )
+                  .listen(controller.add, onError: controller.addError),
+            )
+            .toList(growable: false);
+
+        controller.onCancel = () async {
+          await Future.wait(
+            subscriptions.map((subscription) => subscription.cancel()),
+          );
+        };
+      });
+}
+
+class _LogEntryList extends StatelessWidget {
+  const _LogEntryList({required this.fileContents});
+
+  final Map<String, String> fileContents;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = [
+      for (final file in fileContents.entries)
+        for (final line in file.value.split('\n'))
+          if (line.trim().isNotEmpty) _LogEntry.parse(line, file.key),
+    ];
+    entries.sort((a, b) {
+      final aTimestamp = a.parsedTimestamp;
+      final bTimestamp = b.parsedTimestamp;
+      if (aTimestamp == null && bTimestamp == null) {
+        return a.logFilePath.compareTo(b.logFilePath);
+      }
+      if (aTimestamp == null) return 1;
+      if (bTimestamp == null) return -1;
+      return bTimestamp.compareTo(aTimestamp);
+    });
 
     if (entries.isEmpty) {
       return Center(
@@ -101,6 +202,7 @@ class _LogEntryTile extends StatelessWidget {
           ].where((value) => value.isNotEmpty).join(':'),
         ),
         _detail('Thread', entry.thread),
+        _detail('Log file', entry.logFilePath),
         _detail('Message', entry.message),
       ],
     );
@@ -124,6 +226,7 @@ class _LogEntry {
     required this.modulePath,
     required this.file,
     required this.line,
+    required this.logFilePath,
   });
 
   final String level;
@@ -133,8 +236,16 @@ class _LogEntry {
   final String modulePath;
   final String file;
   final int? line;
+  final String logFilePath;
 
-  factory _LogEntry.parse(String line) {
+  DateTime? get parsedTimestamp {
+    final normalized = timestamp
+        .replaceFirst(' ', 'T')
+        .replaceFirst(RegExp(r' ([+-]\d{2}:\d{2})$'), r'$1');
+    return DateTime.tryParse(normalized);
+  }
+
+  factory _LogEntry.parse(String line, String logFilePath) {
     try {
       final decoded = jsonDecode(line);
       if (decoded is Map<String, dynamic>) {
@@ -146,6 +257,7 @@ class _LogEntry {
           modulePath: _string(decoded['module_path']),
           file: _string(decoded['file']),
           line: int.tryParse(_string(decoded['line'])),
+          logFilePath: logFilePath,
         );
       }
     } on FormatException {
@@ -160,6 +272,7 @@ class _LogEntry {
       modulePath: '',
       file: '',
       line: null,
+      logFilePath: logFilePath,
     );
   }
 
@@ -196,40 +309,4 @@ class _LogLevelStyle {
 
   final IconData icon;
   final Color color;
-}
-
-class _FileContentsWatch {
-  String? _path;
-  Stream<String>? _stream;
-
-  Stream<String> forPath(String path) {
-    if (_path != path) {
-      _path = path;
-      _stream = _watchFile(path);
-    }
-    return _stream!;
-  }
-
-  Stream<String> _watchFile(String requestedPath) async* {
-    final file = File(requestedPath).absolute;
-    yield await file.readAsString();
-
-    await for (final event in Directory(file.parent.path).watch(
-      events:
-          FileSystemEvent.modify |
-          FileSystemEvent.create |
-          FileSystemEvent.delete,
-    )) {
-      if (_normalizePath(File(event.path).absolute.path) !=
-          _normalizePath(file.path)) {
-        continue;
-      }
-
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      yield await file.readAsString();
-    }
-  }
-
-  String _normalizePath(String path) =>
-      Platform.isWindows ? path.toLowerCase() : path;
 }

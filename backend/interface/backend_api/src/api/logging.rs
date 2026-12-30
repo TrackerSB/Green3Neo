@@ -13,25 +13,27 @@ pub fn error(message: String) {
     log::error!("{}", message);
 }
 
-pub fn current_log_file_path() -> String {
+pub fn log_file_paths() -> String {
     super::init::flush_logs();
     let log_directory = get_user_data_dir().join("logs");
     let Ok(entries) = fs::read_dir(log_directory) else {
         return String::new();
     };
 
-    let Some(current_log) = entries
+    let mut paths: Vec<_> = entries
         .flatten()
-        .filter(|entry| {
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            name.starts_with("backend_api") && name.ends_with(".log")
+        .filter_map(|entry| {
+            let path = entry.path();
+            let is_log_file = entry.file_type().is_ok_and(|kind| kind.is_file())
+                && path.extension().is_some_and(|extension| extension == "log");
+            is_log_file.then(|| path.to_string_lossy().into_owned())
         })
-        .max_by_key(|entry| entry.file_name())
-    else {
-        return String::new();
-    };
-    let path = current_log.path();
+        .collect();
 
-    path.to_string_lossy().into_owned()
+    paths.sort_by(|a, b| {
+        let a_is_current = a.contains("rCURRENT.log");
+        let b_is_current = b.contains("rCURRENT.log");
+        b_is_current.cmp(&a_is_current).then_with(|| a.cmp(b))
+    });
+    paths.join("\0")
 }
