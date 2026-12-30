@@ -154,8 +154,8 @@ void main() async {
 class MainApp extends StatelessWidget {
   const MainApp({super.key});
 
-  static final Future<String> _currentLogFilePath =
-      backend_logging.currentLogFilePath();
+  static final Future<String> _currentLogFilePath = backend_logging
+      .currentLogFilePath();
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +212,7 @@ class _MainPage extends WatchingWidget {
               }
               if (snapshot.data!.isEmpty) {
                 return const Center(
-                  child: Text('Current log file unavailable'),
+                  child: Text('Current log file unavailable'), // FIXME Localize
                 );
               }
               return DiagnosisColumn(initialPath: snapshot.data!);
@@ -242,7 +242,6 @@ class _MainPage extends WatchingWidget {
           ),
           Builder(
             builder: (context) => IconButton(
-              tooltip: showLogs ? 'Close logs' : 'Open logs',
               icon: Icon(
                 showLogs ? Icons.bug_report : Icons.bug_report_outlined,
               ),

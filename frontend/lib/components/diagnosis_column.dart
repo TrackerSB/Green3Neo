@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:green3neo/interface/backend_api/api/logging.dart'
     as backend_logging;
+import 'package:green3neo/localizer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:watch_it/watch_it.dart';
 
@@ -18,7 +19,7 @@ class DiagnosisColumn extends WatchingWidget {
     final contents = watchStream<Stream<String>, String>(
       null,
       target: _fileContentsWatch.forPath(initialPath),
-      initialValue: 'Loading…',
+      initialValue: '',
     );
 
     return Material(
@@ -27,17 +28,16 @@ class DiagnosisColumn extends WatchingWidget {
       child: Column(
         children: [
           ListTile(
-            title: const Text('File path'),
+            title: const Text('File path'), // FIXME Localize
             subtitle: SelectableText(initialPath),
           ),
           const Divider(height: 1),
           Expanded(
             child: contents.hasError
                 ? Center(child: Text('${contents.error}'))
-                : contents.connectionState == ConnectionState.waiting &&
-                      contents.data == 'Loading…'
-                ? const Center(child: CircularProgressIndicator())
-                : _LogEntryList(content: contents.data ?? ''),
+                : (contents.connectionState == ConnectionState.waiting
+                      ? const Center(child: CircularProgressIndicator())
+                      : _LogEntryList(content: contents.data ?? '')),
           ),
         ],
       ),
@@ -61,7 +61,9 @@ class _LogEntryList extends StatelessWidget {
         .toList(growable: false);
 
     if (entries.isEmpty) {
-      return const Center(child: Text('No log entries'));
+      return Center(
+        child: Text(Localizer.instance.text((l) => l.noDataAvailable)),
+      );
     }
 
     return ListView.builder(
@@ -83,7 +85,10 @@ class _LogEntryTile extends StatelessWidget {
       leading: Icon(style.icon, color: style.color),
       title: Text(entry.message, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        [entry.level, if (entry.timestamp.isNotEmpty) entry.timestamp].join(' · '),
+        [
+          entry.level,
+          if (entry.timestamp.isNotEmpty) entry.timestamp,
+        ].join(' · '),
         style: TextStyle(color: style.color),
       ),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -92,9 +97,10 @@ class _LogEntryTile extends StatelessWidget {
         _detail('Module', entry.modulePath),
         _detail(
           'Source',
-          [entry.file, if (entry.line != null) entry.line.toString()]
-              .where((value) => value.isNotEmpty)
-              .join(':'),
+          [
+            entry.file,
+            if (entry.line != null) entry.line.toString(),
+          ].where((value) => value.isNotEmpty).join(':'),
         ),
         _detail('Thread', entry.thread),
         _detail('Message', entry.message),
@@ -211,7 +217,8 @@ class _FileContentsWatch {
     yield await backend_logging.readFileContents(path: file.path);
 
     await for (final event in Directory(file.parent.path).watch(
-      events: FileSystemEvent.modify |
+      events:
+          FileSystemEvent.modify |
           FileSystemEvent.create |
           FileSystemEvent.delete,
     )) {
