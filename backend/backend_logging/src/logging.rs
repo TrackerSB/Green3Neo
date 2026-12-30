@@ -5,7 +5,7 @@ pub use flexi_logger::LoggerHandle;
 pub use flexi_logger::writers::LogWriter;
 use flexi_logger::{
     AdaptiveFormat, Cleanup, Criterion, Duplicate, FileSpec, Logger, Naming, WriteMode,
-    detailed_format,
+    json_format,
 };
 
 static LOG_DIRECTORY_NAME: &str = "logs";
@@ -22,7 +22,7 @@ pub fn create_logger(
         );
     }
 
-    let mut logger = logger_creation_result.unwrap().format(detailed_format);
+    let mut logger = logger_creation_result.unwrap().format(json_format);
 
     let user_project_dir = get_user_data_dir();
     let log_directory_path = user_project_dir.join(LOG_DIRECTORY_NAME);

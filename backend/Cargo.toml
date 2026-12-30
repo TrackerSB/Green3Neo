@@ -28,6 +28,7 @@ dotenvy = "^0.15.7"
 flexi_logger = { version = "^0.32.0", features = [
     "async",
     "colors",
+    "json",
     "specfile",
 ] }
 flutter_rust_bridge = { version = "=2.13.0", features = ["chrono"] }
