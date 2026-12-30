@@ -7,6 +7,7 @@ import 'package:green3neo/features/feature_catalog.dart';
 import 'package:green3neo/features/feature_view.dart';
 import 'package:green3neo/features/management_mode/member_management_view.dart';
 import 'package:green3neo/injection.dart';
+import 'package:green3neo/components/diagnosis_column.dart';
 import 'package:green3neo/interface/backend_api/api/logging.dart'
     as backend_logging;
 import 'package:green3neo/interface/backend_api/frb_generated.dart'
@@ -150,13 +151,14 @@ void main() async {
   runApp(const MainApp());
 }
 
-class MainApp extends WatchingWidget {
+class MainApp extends StatelessWidget {
   const MainApp({super.key});
+
+  static final Future<String> _currentLogFilePath =
+      backend_logging.currentLogFilePath();
 
   @override
   Widget build(BuildContext context) {
-    final getIt = GetIt.instance;
-
     return MaterialApp(
       onGenerateTitle: (context) {
         Localizer.instance.init(context);
@@ -172,42 +174,88 @@ class MainApp extends WatchingWidget {
         ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      home: StatefulBuilder(
-        builder: (BuildContext context, StateSetter _) {
-          Localizer.instance.init(context);
+      home: const _MainPage(),
+    );
+  }
+}
 
-          return Scaffold(
-            appBar: AppBar(
-              actions: [
-                ElevatedButton(
-                  onPressed: () => {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (BuildContext context) {
-                          return getIt.maybeGet<FeatureSettings>()?.widget ??
-                              Placeholder(
-                                child: Text(
-                                  "Feature ${FeatureSettings().associatedFeature().name} unavailable", // FIXME Localize
-                                ),
-                              );
-                        },
-                      ),
-                    ),
+class _MainPage extends WatchingWidget {
+  const _MainPage();
+
+  static final ValueNotifier<bool> _showLogs = ValueNotifier<bool>(false);
+
+  @override
+  Widget build(BuildContext context) {
+    final showLogs = watch(_showLogs).value;
+    final getIt = GetIt.instance;
+    Localizer.instance.init(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        actions: [
+          ElevatedButton(
+            onPressed: () => {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (BuildContext context) {
+                    return getIt.maybeGet<FeatureSettings>()?.widget ??
+                        Placeholder(
+                          child: Text(
+                            "Feature ${FeatureSettings().associatedFeature().name} unavailable", // FIXME Localize
+                          ),
+                        );
                   },
-                  child: Text(Localizer.instance.text((l) => l.settings)),
                 ),
-              ],
+              ),
+            },
+            child: Text(Localizer.instance.text((l) => l.settings)),
+          ),
+          IconButton(
+            tooltip: showLogs ? 'Close logs' : 'Open logs',
+            icon: Icon(
+              showLogs ? Icons.bug_report : Icons.bug_report_outlined,
             ),
-            body:
+            onPressed: () => _showLogs.value = !_showLogs.value,
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child:
                 getIt.maybeGet<MemberManagementView>()?.widget ??
                 Placeholder(
                   child: Text(
                     "Feature ${MemberManagementView().associatedFeature().name} unavailable", // FIXME Localize
                   ),
                 ),
-          );
-        },
+          ),
+          if (showLogs)
+            Positioned(
+              right: 16,
+              bottom: 72,
+              top: 16,
+              width: 420,
+              child: FutureBuilder<String>(
+                future: MainApp._currentLogFilePath,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(child: Text('${snapshot.error}'));
+                  }
+                  if (!snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.data!.isEmpty) {
+                    return const Center(
+                      child: Text('Current log file unavailable'),
+                    );
+                  }
+                  return DiagnosisColumn(initialPath: snapshot.data!);
+                },
+              ),
+            ),
+        ],
       ),
     );
   }
