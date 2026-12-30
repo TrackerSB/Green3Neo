@@ -182,7 +182,10 @@ class MainApp extends StatelessWidget {
 class _MainPage extends WatchingWidget {
   const _MainPage();
 
+  static const double _maxDiagnosisDrawerWidth = 640;
   static final ValueNotifier<bool> _showLogs = ValueNotifier<bool>(false);
+  static final GlobalKey<ScaffoldState> _scaffoldKey =
+      GlobalKey<ScaffoldState>();
 
   @override
   Widget build(BuildContext context) {
@@ -191,6 +194,32 @@ class _MainPage extends WatchingWidget {
     Localizer.instance.init(context);
 
     return Scaffold(
+      key: _scaffoldKey,
+      onEndDrawerChanged: (isOpen) => _showLogs.value = isOpen,
+      endDrawer: Drawer(
+        width: MediaQuery.sizeOf(context).width
+            .clamp(0.0, _maxDiagnosisDrawerWidth)
+            .toDouble(),
+        child: SafeArea(
+          child: FutureBuilder<String>(
+            future: MainApp._currentLogFilePath,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(child: Text('${snapshot.error}'));
+              }
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.data!.isEmpty) {
+                return const Center(
+                  child: Text('Current log file unavailable'),
+                );
+              }
+              return DiagnosisColumn(initialPath: snapshot.data!);
+            },
+          ),
+        ),
+      ),
       appBar: AppBar(
         actions: [
           ElevatedButton(
@@ -211,12 +240,22 @@ class _MainPage extends WatchingWidget {
             },
             child: Text(Localizer.instance.text((l) => l.settings)),
           ),
-          IconButton(
-            tooltip: showLogs ? 'Close logs' : 'Open logs',
-            icon: Icon(
-              showLogs ? Icons.bug_report : Icons.bug_report_outlined,
+          Builder(
+            builder: (context) => IconButton(
+              tooltip: showLogs ? 'Close logs' : 'Open logs',
+              icon: Icon(
+                showLogs ? Icons.bug_report : Icons.bug_report_outlined,
+              ),
+              onPressed: () {
+                final scaffold = _scaffoldKey.currentState;
+                if (scaffold == null) return;
+                if (scaffold.isEndDrawerOpen) {
+                  Navigator.of(context).pop();
+                } else {
+                  scaffold.openEndDrawer();
+                }
+              },
             ),
-            onPressed: () => _showLogs.value = !_showLogs.value,
           ),
         ],
       ),
@@ -231,30 +270,6 @@ class _MainPage extends WatchingWidget {
                   ),
                 ),
           ),
-          if (showLogs)
-            Positioned(
-              right: 16,
-              bottom: 72,
-              top: 16,
-              width: 420,
-              child: FutureBuilder<String>(
-                future: MainApp._currentLogFilePath,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return Center(child: Text('${snapshot.error}'));
-                  }
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.data!.isEmpty) {
-                    return const Center(
-                      child: Text('Current log file unavailable'),
-                    );
-                  }
-                  return DiagnosisColumn(initialPath: snapshot.data!);
-                },
-              ),
-            ),
         ],
       ),
     );
