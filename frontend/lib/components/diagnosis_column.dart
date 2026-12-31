@@ -323,7 +323,10 @@ class _LogEntry {
   DateTime? get parsedTimestamp {
     final normalized = timestamp
         .replaceFirst(' ', 'T')
-        .replaceFirst(RegExp(r' ([+-]\d{2}:\d{2})$'), r'$1');
+        .replaceFirstMapped(
+          RegExp(r' ([+-]\d{2}:\d{2})$'),
+          (match) => match[1]!,
+        );
     return DateTime.tryParse(normalized);
   }
 
