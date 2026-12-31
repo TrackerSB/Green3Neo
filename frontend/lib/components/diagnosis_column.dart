@@ -213,19 +213,27 @@ class _LogEntryList extends StatelessWidget {
     final entries = [
       for (final file in fileContents.entries)
         if (selectedFilePaths.contains(file.key))
-          for (final line in file.value.split('\n'))
-            if (line.trim().isNotEmpty)
-              _LogEntry.parse(line, file.key, fileGroups[file.key] ?? ''),
+          for (final indexedLine in file.value.split('\n').asMap().entries)
+            if (indexedLine.value.trim().isNotEmpty)
+              _LogEntry.parse(
+                indexedLine.value,
+                file.key,
+                fileGroups[file.key] ?? '',
+                indexedLine.key,
+              ),
     ];
     entries.sort((a, b) {
       final aTimestamp = a.parsedTimestamp;
       final bTimestamp = b.parsedTimestamp;
-      if (aTimestamp == null && bTimestamp == null) {
-        return a.logFilePath.compareTo(b.logFilePath);
-      }
-      if (aTimestamp == null) return 1;
-      if (bTimestamp == null) return -1;
-      return bTimestamp.compareTo(aTimestamp);
+      final byTimestamp = switch ((aTimestamp, bTimestamp)) {
+        (null, null) => 0,
+        (null, _) => 1,
+        (_, null) => -1,
+        (DateTime a, DateTime b) => b.compareTo(a),
+      };
+      if (byTimestamp != 0) return byTimestamp;
+      final byPath = a.logFilePath.compareTo(b.logFilePath);
+      return byPath != 0 ? byPath : b.lineIndex.compareTo(a.lineIndex);
     });
 
     if (entries.isEmpty) {
@@ -298,6 +306,7 @@ class _LogEntry {
     required this.line,
     required this.logFilePath,
     required this.group,
+    required this.lineIndex,
   });
 
   final String level;
@@ -309,6 +318,7 @@ class _LogEntry {
   final int? line;
   final String logFilePath;
   final String group;
+  final int lineIndex;
 
   DateTime? get parsedTimestamp {
     final normalized = timestamp
@@ -317,7 +327,12 @@ class _LogEntry {
     return DateTime.tryParse(normalized);
   }
 
-  factory _LogEntry.parse(String line, String logFilePath, String group) {
+  factory _LogEntry.parse(
+    String line,
+    String logFilePath,
+    String group,
+    int lineIndex,
+  ) {
     try {
       final decoded = jsonDecode(line);
       if (decoded is Map<String, dynamic>) {
@@ -331,6 +346,7 @@ class _LogEntry {
           line: int.tryParse(_string(decoded['line'])),
           logFilePath: logFilePath,
           group: group,
+          lineIndex: lineIndex,
         );
       }
     } on FormatException {
@@ -347,6 +363,7 @@ class _LogEntry {
       line: null,
       logFilePath: logFilePath,
       group: group,
+      lineIndex: lineIndex,
     );
   }
 
