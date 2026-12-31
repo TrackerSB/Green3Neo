@@ -190,6 +190,8 @@ frontend-test: build
     cd {{ frontend_dir }} && fvm flutter test --machine | fvm dart pub global run junitreport:tojunit > build/junit.xml
 
 frontend-test-coverage: build
+    cd {{ frontend_dir }} && fvm dart pub global run dlcov gen-refs \
+      --exclude-files="lib/interface/**,*.freezed.dart,*.reflectable.dart"
     cd {{ frontend_dir }} && fvm flutter test --coverage --machine \
       | fvm dart pub global run junitreport:tojunit > build/junit.xml
 
