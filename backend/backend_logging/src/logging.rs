@@ -4,11 +4,27 @@ use backend_paths::paths::{canonicalize_path, get_user_data_dir};
 pub use flexi_logger::LoggerHandle;
 pub use flexi_logger::writers::LogWriter;
 use flexi_logger::{
-    AdaptiveFormat, Cleanup, Criterion, Duplicate, FileSpec, Logger, Naming, WriteMode,
-    json_format,
+    AdaptiveFormat, Cleanup, Criterion, Duplicate, FileSpec, LogfileSelector, Logger, Naming,
+    WriteMode, json_format,
 };
 
 static LOG_DIRECTORY_NAME: &str = "logs";
+
+pub fn existing_log_paths(logger: &LoggerHandle) -> String {
+    logger
+        .existing_log_files(&LogfileSelector::default().with_r_current())
+        .map(|paths| {
+            paths
+                .into_iter()
+                .map(|path| path.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("\0")
+        })
+        .unwrap_or_else(|error| {
+            log::error!("Could not list logger files: {error}");
+            String::new()
+        })
+}
 
 pub fn create_logger(
     additional_writer: Option<Box<dyn LogWriter>>,

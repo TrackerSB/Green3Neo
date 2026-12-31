@@ -1,5 +1,15 @@
-use backend_paths::paths::get_user_data_dir;
-use std::fs;
+use backend_logging::logging::{LoggerHandle, create_logger, existing_log_paths};
+use std::sync::LazyLock;
+
+static LOGGER: LazyLock<LoggerHandle> = LazyLock::new(|| create_logger(None, "backend_api"));
+
+pub(super) fn init_logging() {
+    LOGGER.flush();
+}
+
+pub fn flush_logs() {
+    LOGGER.flush();
+}
 
 pub fn info(message: String) {
     log::info!("{}", message);
@@ -14,21 +24,5 @@ pub fn error(message: String) {
 }
 
 pub fn log_file_paths() -> String {
-    super::init::flush_logs();
-    let log_directory = get_user_data_dir().join("logs");
-    let Ok(entries) = fs::read_dir(log_directory) else {
-        return String::new();
-    };
-
-    let paths: Vec<_> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
-            let is_log_file = entry.file_type().is_ok_and(|kind| kind.is_file())
-                && path.extension().is_some_and(|extension| extension == "log");
-            is_log_file.then(|| path.to_string_lossy().into_owned())
-        })
-        .collect();
-
-    paths.join("\0")
+    existing_log_paths(&LOGGER)
 }

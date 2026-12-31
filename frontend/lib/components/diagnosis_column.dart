@@ -9,12 +9,15 @@ import 'package:watch_it/watch_it.dart';
 class DiagnosisColumn extends StatelessWidget {
   DiagnosisColumn({
     super.key,
-    required List<String> filePaths,
+    required Map<String, List<String>> filePaths,
     required this.directoryPaths,
-  }) : filePaths = (filePaths.toList()..sort());
+  }) : filePaths = {
+         for (final group in filePaths.entries)
+           group.key: (group.value.toList()..sort()),
+       };
 
   /// Exact files whose contents are shown in the shared diagnosis list.
-  final List<String> filePaths;
+  final Map<String, List<String>> filePaths;
 
   /// Directories monitored for changes; their contents are not read here.
   final List<String> directoryPaths;
@@ -38,26 +41,30 @@ class _CombinedLogFilesView extends WatchingWidget {
     required this.directoryPaths,
   });
 
-  final List<String> filePaths;
+  final Map<String, List<String>> filePaths;
   final List<String> directoryPaths;
   final _MultipleFileContentsWatch _fileContentsWatch =
       _MultipleFileContentsWatch();
 
   @override
   Widget build(BuildContext context) {
+    final allFilePaths = filePaths.values.expand((paths) => paths).toList();
     final contents =
         watchStream<Stream<Map<String, String>>, Map<String, String>>(
           null,
-          target: _fileContentsWatch.forPaths(filePaths, directoryPaths),
+          target: _fileContentsWatch.forPaths(allFilePaths, directoryPaths),
           initialValue: const <String, String>{},
         );
 
     return Column(
       children: [
-        ListTile(
-          title: const Text('File paths'), // FIXME Localize
-          subtitle: SelectableText(filePaths.join('\n')),
-        ),
+        for (final group in filePaths.entries.where(
+          (entry) => entry.value.isNotEmpty,
+        ))
+          ListTile(
+            title: Text(group.key),
+            subtitle: SelectableText(group.value.join('\n')),
+          ),
         ListTile(
           title: const Text('Directory paths'), // FIXME Localize
           subtitle: SelectableText(directoryPaths.join('\n')),
@@ -68,7 +75,13 @@ class _CombinedLogFilesView extends WatchingWidget {
               ? Center(child: Text('${contents.error}'))
               : (contents.connectionState == ConnectionState.waiting
                     ? const Center(child: CircularProgressIndicator())
-                    : _LogEntryList(fileContents: contents.data ?? const {})),
+                    : _LogEntryList(
+                        fileContents: contents.data ?? const {},
+                        fileGroups: {
+                          for (final group in filePaths.entries)
+                            for (final path in group.value) path: group.key,
+                        },
+                      )),
         ),
       ],
     );
@@ -137,16 +150,18 @@ class _MultipleFileContentsWatch {
 }
 
 class _LogEntryList extends StatelessWidget {
-  const _LogEntryList({required this.fileContents});
+  const _LogEntryList({required this.fileContents, required this.fileGroups});
 
   final Map<String, String> fileContents;
+  final Map<String, String> fileGroups;
 
   @override
   Widget build(BuildContext context) {
     final entries = [
       for (final file in fileContents.entries)
         for (final line in file.value.split('\n'))
-          if (line.trim().isNotEmpty) _LogEntry.parse(line, file.key),
+          if (line.trim().isNotEmpty)
+            _LogEntry.parse(line, file.key, fileGroups[file.key] ?? ''),
     ];
     entries.sort((a, b) {
       final aTimestamp = a.parsedTimestamp;
@@ -202,6 +217,7 @@ class _LogEntryTile extends StatelessWidget {
           ].where((value) => value.isNotEmpty).join(':'),
         ),
         _detail('Thread', entry.thread),
+        _detail('Log group', entry.group),
         _detail('Log file', entry.logFilePath),
         _detail('Message', entry.message),
       ],
@@ -227,6 +243,7 @@ class _LogEntry {
     required this.file,
     required this.line,
     required this.logFilePath,
+    required this.group,
   });
 
   final String level;
@@ -237,6 +254,7 @@ class _LogEntry {
   final String file;
   final int? line;
   final String logFilePath;
+  final String group;
 
   DateTime? get parsedTimestamp {
     final normalized = timestamp
@@ -245,7 +263,7 @@ class _LogEntry {
     return DateTime.tryParse(normalized);
   }
 
-  factory _LogEntry.parse(String line, String logFilePath) {
+  factory _LogEntry.parse(String line, String logFilePath, String group) {
     try {
       final decoded = jsonDecode(line);
       if (decoded is Map<String, dynamic>) {
@@ -258,6 +276,7 @@ class _LogEntry {
           file: _string(decoded['file']),
           line: int.tryParse(_string(decoded['line'])),
           logFilePath: logFilePath,
+          group: group,
         );
       }
     } on FormatException {
@@ -273,6 +292,7 @@ class _LogEntry {
       file: '',
       line: null,
       logFilePath: logFilePath,
+      group: group,
     );
   }
 

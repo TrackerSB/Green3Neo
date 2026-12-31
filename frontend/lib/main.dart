@@ -1,3 +1,5 @@
+// ignore_for_file: invalid_use_of_internal_member
+
 import 'dart:async';
 import 'dart:io';
 
@@ -154,13 +156,21 @@ void main() async {
 class MainApp extends StatelessWidget {
   const MainApp({super.key});
 
-  static final Future<_DiagnosisPaths> _diagnosisPaths = backend_logging
-      .logFilePaths()
-      .then((encodedPaths) {
-        final filePaths = encodedPaths.isEmpty
-            ? <String>[]
-            : encodedPaths.split('\u0000');
-        final directoryPaths = filePaths
+  static final Future<_DiagnosisPaths> _diagnosisPaths =
+      Future.wait([
+        backend_logging.logFilePaths(),
+        database_api.RustLib.instance.api.crateApiLoggingLogFilePaths(),
+        sepa_api.RustLib.instance.api.crateApiLoggingLogFilePaths(),
+      ]).then((encodedGroups) {
+        const groupNames = ['Backend API', 'Database API', 'SEPA API'];
+        final filePaths = <String, List<String>>{
+          for (var index = 0; index < groupNames.length; index++)
+            groupNames[index]: encodedGroups[index].isEmpty
+                ? <String>[]
+                : encodedGroups[index].split('\u0000'),
+        };
+        final directoryPaths = filePaths.values
+            .expand((paths) => paths)
             .map((path) => File(path).parent.path)
             .toSet()
             .toList(growable: false);
@@ -221,7 +231,7 @@ class _MainPage extends WatchingWidget {
                 return const Center(child: CircularProgressIndicator());
               }
               final paths = snapshot.data!;
-              if (paths.filePaths.isEmpty) {
+              if (paths.filePaths.values.every((files) => files.isEmpty)) {
                 return const Center(
                   child: Text('Current log file unavailable'), // FIXME Localize
                 );
@@ -292,6 +302,6 @@ class _MainPage extends WatchingWidget {
 class _DiagnosisPaths {
   const _DiagnosisPaths(this.filePaths, this.directoryPaths);
 
-  final List<String> filePaths;
+  final Map<String, List<String>> filePaths;
   final List<String> directoryPaths;
 }
