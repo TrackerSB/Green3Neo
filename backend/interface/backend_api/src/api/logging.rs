@@ -25,6 +25,6 @@ pub fn error(message: String) {
     log::error!("{}", message);
 }
 
-pub fn log_file_paths() -> String {
-    existing_log_paths(&LOGGER, LOG_FILE_BASENAME)
+pub fn log_file_paths() -> (String, Vec<String>) {
+    (LOG_FILE_BASENAME.to_string(), existing_log_paths(&LOGGER))
 }

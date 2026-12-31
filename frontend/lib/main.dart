@@ -161,14 +161,10 @@ class MainApp extends StatelessWidget {
         backend_logging.logFilePaths(),
         database_api.RustLib.instance.api.crateApiLoggingLogFilePaths(),
         sepa_api.RustLib.instance.api.crateApiLoggingLogFilePaths(),
-      ]).then((encodedGroups) {
+      ]).then((groups) {
         final filePaths = <String, List<String>>{};
-        for (final encodedGroup in encodedGroups) {
-          final parts = encodedGroup.split('\u0000');
-          filePaths[parts.first] = parts
-              .skip(1)
-              .where((path) => path.isNotEmpty)
-              .toList();
+        for (final group in groups) {
+          filePaths[group.$1] = group.$2;
         }
         final directoryPaths = filePaths.values
             .expand((paths) => paths)

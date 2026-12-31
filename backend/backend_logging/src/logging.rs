@@ -10,21 +10,19 @@ use flexi_logger::{
 
 static LOG_DIRECTORY_NAME: &str = "logs";
 
-pub fn existing_log_paths(logger: &LoggerHandle, basename: &str) -> String {
-    let paths = logger
+pub fn existing_log_paths(logger: &LoggerHandle) -> Vec<String> {
+    logger
         .existing_log_files(&LogfileSelector::default().with_r_current())
         .map(|paths| {
             paths
                 .into_iter()
                 .map(|path| path.to_string_lossy().into_owned())
                 .collect::<Vec<_>>()
-                .join("\0")
         })
         .unwrap_or_else(|error| {
             log::error!("Could not list logger files: {error}");
-            String::new()
-        });
-    format!("{basename}\0{paths}")
+            Vec::new()
+        })
 }
 
 pub fn create_logger(
