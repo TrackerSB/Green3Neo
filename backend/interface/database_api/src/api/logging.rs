@@ -5,6 +5,7 @@ static LOGGER: LazyLock<LoggerHandle> = LazyLock::new(|| create_logger(None, "da
 
 pub(super) fn init_logging() {
     LOGGER.flush();
+    log::info!("Database API loaded");
 }
 
 pub fn log_file_paths() -> String {

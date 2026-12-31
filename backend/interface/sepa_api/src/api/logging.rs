@@ -5,6 +5,7 @@ static LOGGER: LazyLock<LoggerHandle> = LazyLock::new(|| create_logger(None, "se
 
 pub(super) fn init_logging() {
     LOGGER.flush();
+    log::info!("SEPA API loaded");
 }
 
 pub fn log_file_paths() -> String {

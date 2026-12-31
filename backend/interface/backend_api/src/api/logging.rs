@@ -5,6 +5,7 @@ static LOGGER: LazyLock<LoggerHandle> = LazyLock::new(|| create_logger(None, "ba
 
 pub(super) fn init_logging() {
     LOGGER.flush();
+    log::info!("Backend API loaded");
 }
 
 pub fn flush_logs() {
