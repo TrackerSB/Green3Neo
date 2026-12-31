@@ -162,13 +162,14 @@ class MainApp extends StatelessWidget {
         database_api.RustLib.instance.api.crateApiLoggingLogFilePaths(),
         sepa_api.RustLib.instance.api.crateApiLoggingLogFilePaths(),
       ]).then((encodedGroups) {
-        const groupNames = ['Backend API', 'Database API', 'SEPA API'];
-        final filePaths = <String, List<String>>{
-          for (var index = 0; index < groupNames.length; index++)
-            groupNames[index]: encodedGroups[index].isEmpty
-                ? <String>[]
-                : encodedGroups[index].split('\u0000'),
-        };
+        final filePaths = <String, List<String>>{};
+        for (final encodedGroup in encodedGroups) {
+          final parts = encodedGroup.split('\u0000');
+          filePaths[parts.first] = parts
+              .skip(1)
+              .where((path) => path.isNotEmpty)
+              .toList();
+        }
         final directoryPaths = filePaths.values
             .expand((paths) => paths)
             .map((path) => File(path).parent.path)
