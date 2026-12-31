@@ -36,6 +36,10 @@ class DiagnosisColumn extends StatelessWidget {
 }
 
 class _CombinedLogFilesView extends WatchingWidget {
+  static final ValueNotifier<Set<String>?> _selectedFilePaths = ValueNotifier(
+    null,
+  );
+
   _CombinedLogFilesView({
     required this.filePaths,
     required this.directoryPaths,
@@ -49,6 +53,8 @@ class _CombinedLogFilesView extends WatchingWidget {
   @override
   Widget build(BuildContext context) {
     final allFilePaths = filePaths.values.expand((paths) => paths).toList();
+    final selectedFilePaths =
+        watch(_selectedFilePaths).value ?? allFilePaths.toSet();
     final contents =
         watchStream<Stream<Map<String, String>>, Map<String, String>>(
           null,
@@ -61,14 +67,25 @@ class _CombinedLogFilesView extends WatchingWidget {
         for (final group in filePaths.entries.where(
           (entry) => entry.value.isNotEmpty,
         ))
-          ListTile(
+          ExpansionTile(
+            leading: Checkbox(
+              tristate: true,
+              value: _selectionState(group.value, selectedFilePaths),
+              onChanged: (_) => _toggleGroup(group.value, allFilePaths),
+            ),
             title: Text(group.key),
-            subtitle: SelectableText(group.value.join('\n')),
+            children: [
+              for (final path in group.value)
+                CheckboxListTile(
+                  dense: true,
+                  value: selectedFilePaths.contains(path),
+                  title: SelectableText(path),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  onChanged: (selected) =>
+                      _togglePaths([path], selected ?? false, allFilePaths),
+                ),
+            ],
           ),
-        ListTile(
-          title: const Text('Directory paths'), // FIXME Localize
-          subtitle: SelectableText(directoryPaths.join('\n')),
-        ),
         const Divider(height: 1),
         Expanded(
           child: contents.hasError
@@ -81,10 +98,41 @@ class _CombinedLogFilesView extends WatchingWidget {
                           for (final group in filePaths.entries)
                             for (final path in group.value) path: group.key,
                         },
+                        selectedFilePaths: selectedFilePaths,
                       )),
         ),
       ],
     );
+  }
+
+  bool? _selectionState(List<String> paths, Set<String> selected) {
+    final selectedCount = paths.where(selected.contains).length;
+    if (selectedCount == 0) return false;
+    if (selectedCount == paths.length) return true;
+    return null;
+  }
+
+  void _toggleGroup(List<String> paths, List<String> allPaths) {
+    final selected = _selectedFilePaths.value ?? allPaths.toSet();
+    final groupIsSelected = paths.every(selected.contains);
+    _togglePaths(paths, !groupIsSelected, allPaths);
+  }
+
+  void _togglePaths(
+    List<String> paths,
+    bool shouldSelect,
+    List<String> allPaths,
+  ) {
+    final selected = _selectedFilePaths.value ?? allPaths.toSet();
+    final updated = Set<String>.of(selected);
+    if (shouldSelect) {
+      updated.addAll(paths);
+    } else {
+      updated.removeAll(paths);
+    }
+    final allSelected =
+        allPaths.every(updated.contains) && updated.every(allPaths.contains);
+    _selectedFilePaths.value = allSelected ? null : Set.unmodifiable(updated);
   }
 }
 
@@ -150,18 +198,24 @@ class _MultipleFileContentsWatch {
 }
 
 class _LogEntryList extends StatelessWidget {
-  const _LogEntryList({required this.fileContents, required this.fileGroups});
+  const _LogEntryList({
+    required this.fileContents,
+    required this.fileGroups,
+    required this.selectedFilePaths,
+  });
 
   final Map<String, String> fileContents;
   final Map<String, String> fileGroups;
+  final Set<String> selectedFilePaths;
 
   @override
   Widget build(BuildContext context) {
     final entries = [
       for (final file in fileContents.entries)
-        for (final line in file.value.split('\n'))
-          if (line.trim().isNotEmpty)
-            _LogEntry.parse(line, file.key, fileGroups[file.key] ?? ''),
+        if (selectedFilePaths.contains(file.key))
+          for (final line in file.value.split('\n'))
+            if (line.trim().isNotEmpty)
+              _LogEntry.parse(line, file.key, fileGroups[file.key] ?? ''),
     ];
     entries.sort((a, b) {
       final aTimestamp = a.parsedTimestamp;
