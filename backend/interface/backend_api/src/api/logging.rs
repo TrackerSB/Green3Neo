@@ -20,7 +20,7 @@ pub fn log_file_paths() -> String {
         return String::new();
     };
 
-    let mut paths: Vec<_> = entries
+    let paths: Vec<_> = entries
         .flatten()
         .filter_map(|entry| {
             let path = entry.path();
