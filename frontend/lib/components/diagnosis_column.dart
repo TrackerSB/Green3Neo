@@ -10,7 +10,6 @@ class DiagnosisColumn extends StatelessWidget {
   DiagnosisColumn({
     super.key,
     required Map<String, List<String>> filePaths,
-    required this.directoryPaths,
     this.contentsStream,
   }) : filePaths = {
          for (final group in filePaths.entries)
@@ -19,9 +18,6 @@ class DiagnosisColumn extends StatelessWidget {
 
   /// Exact files whose contents are shown in the shared diagnosis list.
   final Map<String, List<String>> filePaths;
-
-  /// Directories monitored for changes; their contents are not read here.
-  final List<String> directoryPaths;
 
   /// Optional log contents stream, primarily useful for deterministic tests.
   final Stream<Map<String, String>>? contentsStream;
@@ -33,7 +29,6 @@ class DiagnosisColumn extends StatelessWidget {
       color: Theme.of(context).colorScheme.surface,
       child: _CombinedLogFilesView(
         filePaths: filePaths,
-        directoryPaths: directoryPaths,
         contentsStream: contentsStream,
       ),
     );
@@ -47,12 +42,10 @@ class _CombinedLogFilesView extends WatchingWidget {
 
   _CombinedLogFilesView({
     required this.filePaths,
-    required this.directoryPaths,
     required this.contentsStream,
   });
 
   final Map<String, List<String>> filePaths;
-  final List<String> directoryPaths;
   final Stream<Map<String, String>>? contentsStream;
   final _MultipleFileContentsWatch _fileContentsWatch =
       _MultipleFileContentsWatch();
@@ -67,7 +60,7 @@ class _CombinedLogFilesView extends WatchingWidget {
           null,
           target:
               contentsStream ??
-              _fileContentsWatch.forPaths(allFilePaths, directoryPaths),
+              _fileContentsWatch.forPaths(allFilePaths),
           initialValue: const <String, String>{},
         );
 
@@ -149,23 +142,20 @@ class _MultipleFileContentsWatch {
   String? _watchKey;
   Stream<Map<String, String>>? _stream;
 
-  Stream<Map<String, String>> forPaths(
-    List<String> filePaths,
-    List<String> directoryPaths,
-  ) {
-    final key =
-        '${filePaths.join('\u0000')}\u0001${directoryPaths.join('\u0000')}';
+  Stream<Map<String, String>> forPaths(List<String> filePaths) {
+    final key = filePaths.join('\u0000');
     if (_watchKey != key) {
       _watchKey = key;
-      _stream = _watchFiles(filePaths, directoryPaths);
+      _stream = _watchFiles(filePaths);
     }
     return _stream!;
   }
 
-  Stream<Map<String, String>> _watchFiles(
-    List<String> filePaths,
-    List<String> directoryPaths,
-  ) async* {
+  Stream<Map<String, String>> _watchFiles(List<String> filePaths) async* {
+    final directoryPaths = filePaths
+        .map((path) => File(path).parent.path)
+        .toSet()
+        .toList(growable: false);
     yield await _readFiles(filePaths);
     await for (final _ in _directoryEvents(directoryPaths)) {
       await Future<void>.delayed(const Duration(milliseconds: 100));

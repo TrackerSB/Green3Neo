@@ -1,7 +1,6 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -166,12 +165,7 @@ class MainApp extends StatelessWidget {
         for (final group in groups) {
           filePaths[group.$1] = group.$2;
         }
-        final directoryPaths = filePaths.values
-            .expand((paths) => paths)
-            .map((path) => File(path).parent.path)
-            .toSet()
-            .toList(growable: false);
-        return _DiagnosisPaths(filePaths, directoryPaths);
+        return _DiagnosisPaths(filePaths);
       });
 
   @override
@@ -237,7 +231,6 @@ class _MainPage extends WatchingWidget {
               }
               return DiagnosisColumn(
                 filePaths: paths.filePaths,
-                directoryPaths: paths.directoryPaths,
               );
             },
           ),
@@ -311,8 +304,7 @@ class _MainPage extends WatchingWidget {
 }
 
 class _DiagnosisPaths {
-  const _DiagnosisPaths(this.filePaths, this.directoryPaths);
+  const _DiagnosisPaths(this.filePaths);
 
   final Map<String, List<String>> filePaths;
-  final List<String> directoryPaths;
 }

@@ -73,7 +73,6 @@ Future<void> _pumpDiagnosisColumn(WidgetTester tester, _Logs logs) async {
               filePaths: {
                 'Application': [logs.secondPath, logs.firstPath],
               },
-              directoryPaths: const [],
               contentsStream: Stream.value(logs.contents),
             ),
           );
