@@ -256,7 +256,9 @@ class _MainPage extends WatchingWidget {
                           child: Text(
                             Localizer.instance.text(
                               (l) => l.featureUnavailable(
-                                FeatureSettings().associatedFeature().name,
+                                feature: FeatureSettings()
+                                    .associatedFeature()
+                                    .name,
                               ),
                             ),
                           ),
@@ -294,7 +296,9 @@ class _MainPage extends WatchingWidget {
                   child: Text(
                     Localizer.instance.text(
                       (l) => l.featureUnavailable(
-                        MemberManagementView().associatedFeature().name,
+                        feature: MemberManagementView()
+                            .associatedFeature()
+                            .name,
                       ),
                     ),
                   ),
