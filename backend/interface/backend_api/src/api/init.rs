@@ -1,10 +1,6 @@
-use backend_logging::logging::create_logger;
-use flexi_logger::LoggerHandle;
 use flutter_rust_bridge::frb;
-use std::sync::LazyLock;
 
 #[frb(init)]
 pub fn init_app() {
-    static LOGGER: LazyLock<LoggerHandle> = LazyLock::new(|| create_logger(None, "backend_api"));
-    LOGGER.flush();
+    super::logging::init_logging();
 }

@@ -5,8 +5,7 @@ mod generation;
 #[allow(clippy::all)]
 mod schemas;
 
-// Startup and utility modules.
-mod init;
+// Utility modules.
 mod transliteration;
 mod validation;
 
@@ -31,10 +30,6 @@ pub(super) fn generate_sepa_document(
         creditor,
         transactions,
     )
-}
-
-pub(super) fn init_app() {
-    init::init_app();
 }
 
 pub(super) fn is_valid_message_id(value: &str) -> bool {

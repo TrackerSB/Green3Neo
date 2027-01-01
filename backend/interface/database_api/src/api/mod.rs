@@ -1,5 +1,6 @@
 // Frontend API modules (keep their paths stable for generated Flutter imports).
 pub mod init;
+pub mod logging;
 pub mod member;
 pub mod models;
 

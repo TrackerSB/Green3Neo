@@ -7,12 +7,17 @@ import 'package:green3neo/features/feature_catalog.dart';
 import 'package:green3neo/features/feature_view.dart';
 import 'package:green3neo/features/management_mode/member_management_view.dart';
 import 'package:green3neo/injection.dart';
+import 'package:green3neo/components/diagnosis_column.dart';
+import 'package:green3neo/components/diagnosis_log_source.dart';
 import 'package:green3neo/interface/backend_api/api/logging.dart'
     as backend_logging;
 import 'package:green3neo/interface/backend_api/frb_generated.dart'
     as backend_api;
+import 'package:green3neo/interface/database_api/api/logging.dart'
+    as database_logging;
 import 'package:green3neo/interface/database_api/frb_generated.dart'
     as database_api;
+import 'package:green3neo/interface/sepa_api/api/logging.dart' as sepa_logging;
 import 'package:green3neo/interface/sepa_api/frb_generated.dart' as sepa_api;
 import 'package:green3neo/l10n/app_localizations.dart';
 import 'package:green3neo/localizer.dart';
@@ -150,13 +155,24 @@ void main() async {
   runApp(const MainApp());
 }
 
-class MainApp extends WatchingWidget {
+class MainApp extends StatelessWidget {
   const MainApp({super.key});
+
+  static final Future<DiagnosisLogSource> _diagnosisSource =
+      Future.wait([
+        backend_logging.logFilePaths(),
+        database_logging.logFilePaths(),
+        sepa_logging.logFilePaths(),
+      ]).then((groups) {
+        final filePaths = <String, List<String>>{};
+        for (final group in groups) {
+          filePaths[group.$1] = group.$2;
+        }
+        return DiagnosisLogSource.watchFiles(filePaths: filePaths);
+      });
 
   @override
   Widget build(BuildContext context) {
-    final getIt = GetIt.instance;
-
     return MaterialApp(
       onGenerateTitle: (context) {
         Localizer.instance.init(context);
@@ -172,42 +188,119 @@ class MainApp extends WatchingWidget {
         ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      home: StatefulBuilder(
-        builder: (BuildContext context, StateSetter _) {
-          Localizer.instance.init(context);
+      home: const _MainPage(),
+    );
+  }
+}
 
-          return Scaffold(
-            appBar: AppBar(
-              actions: [
-                ElevatedButton(
-                  onPressed: () => {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (BuildContext context) {
-                          return getIt.maybeGet<FeatureSettings>()?.widget ??
-                              Placeholder(
-                                child: Text(
-                                  "Feature ${FeatureSettings().associatedFeature().name} unavailable", // FIXME Localize
-                                ),
-                              );
-                        },
-                      ),
-                    ),
+class _MainPage extends WatchingWidget {
+  const _MainPage();
+
+  static const double _maxDiagnosisDrawerWidth = 640;
+  static final ValueNotifier<bool> _showLogs = ValueNotifier<bool>(false);
+  static final GlobalKey<ScaffoldState> _scaffoldKey =
+      GlobalKey<ScaffoldState>();
+
+  @override
+  Widget build(BuildContext context) {
+    final showLogs = watch(_showLogs).value;
+    final getIt = GetIt.instance;
+    Localizer.instance.init(context);
+
+    return Scaffold(
+      key: _scaffoldKey,
+      onEndDrawerChanged: (isOpen) => _showLogs.value = isOpen,
+      endDrawer: Drawer(
+        width: MediaQuery.sizeOf(context).width
+            .clamp(0.0, _maxDiagnosisDrawerWidth)
+            .toDouble(),
+        child: SafeArea(
+          child: FutureBuilder<DiagnosisLogSource>(
+            future: MainApp._diagnosisSource,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(child: Text('${snapshot.error}'));
+              }
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final source = snapshot.data!;
+              if (source.initialSnapshot.groups.values.every(
+                (files) => files.isEmpty,
+              )) {
+                return Center(
+                  child: Text(
+                    Localizer.instance.text((l) => l.currentLogFileUnavailable),
+                  ),
+                );
+              }
+              return DiagnosisColumn(source: source);
+            },
+          ),
+        ),
+      ),
+      appBar: AppBar(
+        actions: [
+          ElevatedButton(
+            onPressed: () => {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (BuildContext context) {
+                    return getIt.maybeGet<FeatureSettings>()?.widget ??
+                        Placeholder(
+                          child: Text(
+                            Localizer.instance.text(
+                              (l) => l.featureUnavailable(
+                                feature: FeatureSettings()
+                                    .associatedFeature()
+                                    .name,
+                              ),
+                            ),
+                          ),
+                        );
                   },
-                  child: Text(Localizer.instance.text((l) => l.settings)),
                 ),
-              ],
+              ),
+            },
+            child: Text(Localizer.instance.text((l) => l.settings)),
+          ),
+          Builder(
+            builder: (context) => IconButton(
+              icon: Icon(
+                showLogs ? Icons.bug_report : Icons.bug_report_outlined,
+              ),
+              onPressed: () {
+                final scaffold = _scaffoldKey.currentState;
+                if (scaffold == null) return;
+                if (scaffold.isEndDrawerOpen) {
+                  Navigator.of(context).pop();
+                } else {
+                  scaffold.openEndDrawer();
+                }
+              },
             ),
-            body:
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child:
                 getIt.maybeGet<MemberManagementView>()?.widget ??
                 Placeholder(
                   child: Text(
-                    "Feature ${MemberManagementView().associatedFeature().name} unavailable", // FIXME Localize
+                    Localizer.instance.text(
+                      (l) => l.featureUnavailable(
+                        feature: MemberManagementView()
+                            .associatedFeature()
+                            .name,
+                      ),
+                    ),
                   ),
                 ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }

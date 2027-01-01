@@ -10,6 +10,8 @@
     "newValue": "Neuer Wert",
     "unexpectedNullValue": "Wert ist aktuell null",
     "noDataAvailable": "Keine Daten verfügbar",
+    "currentLogFileUnavailable": "Aktuelle Protokolldatei nicht verfügbar",
+    "featureUnavailable": "Funktion {feature} nicht verfügbar",
     "selectedOf": "{numSelected} von {numTotal} ausgewählt",
     "numMembersSelected": "{numSelected, plural, =1{1 Mitglied ist} other{{numSelected} Mitglieder sind}} ausgewählt",
     "createDirectDebit": "Erstelle Lastschrift",
