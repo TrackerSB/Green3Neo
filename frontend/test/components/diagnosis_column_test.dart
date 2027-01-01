@@ -48,6 +48,74 @@ void main() {
     expect(find.text('first entry'), findsNothing);
     expect(find.text('second entry'), findsOneWidget);
   });
+
+  testWidgets('uses the diagnosis icons for debug, trace, and unknown levels', (
+    tester,
+  ) async {
+    final source = DiagnosisLogSource.fromSnapshot(
+      snapshot: const DiagnosisLogSnapshot({
+        'Levels': [
+          DiagnosisLogFile(
+            path: _firstPath,
+            contents:
+                '{"level":"DEBUG","text":"debug entry"}\n'
+                '{"level":"TRACE","text":"trace entry"}\n'
+                '{"level":"CUSTOM","text":"unknown entry"}\n',
+          ),
+        ],
+      }),
+    );
+
+    await _pumpDiagnosisColumn(tester, source);
+    await _selectAllFiles(tester, {'Levels': [_firstPath]});
+
+    expect(find.text('debug entry'), findsOneWidget);
+    expect(find.text('trace entry'), findsOneWidget);
+    expect(find.text('unknown entry'), findsOneWidget);
+    expect(_leadingIcon(tester, 'debug entry'), Icons.bug_report_outlined);
+    expect(_leadingIcon(tester, 'trace entry'), Icons.search);
+    expect(_leadingIcon(tester, 'unknown entry'), Icons.article_outlined);
+  });
+
+  testWidgets('toggling a file group hides and restores only its entries', (
+    tester,
+  ) async {
+    const groups = {
+      'Application': [_firstPath],
+      'Database': [_secondPath],
+    };
+    final source = DiagnosisLogSource.fromSnapshot(
+      snapshot: const DiagnosisLogSnapshot({
+        'Application': [
+          DiagnosisLogFile(
+            path: _firstPath,
+            contents: '{"level":"INFO","text":"application entry"}\n',
+          ),
+        ],
+        'Database': [
+          DiagnosisLogFile(
+            path: _secondPath,
+            contents: '{"level":"INFO","text":"database entry"}\n',
+          ),
+        ],
+      }),
+    );
+
+    await _pumpDiagnosisColumn(tester, source);
+    await _selectAllFiles(tester, groups);
+
+    _toggleGroup(tester, 'Application', false);
+    await tester.pump();
+
+    expect(find.text('application entry'), findsNothing);
+    expect(find.text('database entry'), findsOneWidget);
+
+    _toggleGroup(tester, 'Application', true);
+    await tester.pump();
+
+    expect(find.text('application entry'), findsOneWidget);
+    expect(find.text('database entry'), findsOneWidget);
+  });
 }
 
 const _firstPath = '/logs/first.log';
@@ -91,6 +159,40 @@ Future<void> _pumpDiagnosisColumn(
       ),
     ),
   );
+}
+
+Future<void> _selectAllFiles(
+  WidgetTester tester,
+  Map<String, List<String>> groups,
+) async {
+  for (final group in groups.entries) {
+    await tester.tap(find.text(group.key));
+    await tester.pump();
+    for (final path in group.value) {
+      final fileCheckbox = find.byWidgetPredicate(
+        (widget) =>
+            widget is CheckboxListTile &&
+            widget.title is SelectableText &&
+            (widget.title as SelectableText).data == path,
+      );
+      tester.widget<CheckboxListTile>(fileCheckbox).onChanged!(true);
+    }
+  }
+  await tester.pump();
+}
+
+void _toggleGroup(WidgetTester tester, String group, bool selected) {
+  final tile = tester.widget<ExpansionTile>(
+    find.ancestor(of: find.text(group), matching: find.byType(ExpansionTile)),
+  );
+  (tile.leading as Checkbox).onChanged!(selected);
+}
+
+IconData? _leadingIcon(WidgetTester tester, String message) {
+  final tile = tester.widget<ExpansionTile>(
+    find.widgetWithText(ExpansionTile, message),
+  );
+  return (tile.leading as Icon).icon;
 }
 
 class _Logs {
