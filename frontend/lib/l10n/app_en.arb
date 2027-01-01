@@ -28,6 +28,16 @@
     "@unexpectedNullValue": {},
     "noDataAvailable": "No data available",
     "@noDataAvailable": {},
+    "currentLogFileUnavailable": "Current log file unavailable",
+    "@currentLogFileUnavailable": {},
+    "featureUnavailable": "Feature {feature} unavailable",
+    "@featureUnavailable": {
+        "placeholders": {
+            "feature": {
+                "type": "String"
+            }
+        }
+    },
     "selectedOf": "{numSelected} of {numTotal} selected",
     "@selectedOf": {
         "placeholders": {

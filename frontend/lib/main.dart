@@ -229,8 +229,10 @@ class _MainPage extends WatchingWidget {
               }
               final paths = snapshot.data!;
               if (paths.filePaths.values.every((files) => files.isEmpty)) {
-                return const Center(
-                  child: Text('Current log file unavailable'), // FIXME Localize
+                return Center(
+                  child: Text(
+                    Localizer.instance.text((l) => l.currentLogFileUnavailable),
+                  ),
                 );
               }
               return DiagnosisColumn(
@@ -252,7 +254,11 @@ class _MainPage extends WatchingWidget {
                     return getIt.maybeGet<FeatureSettings>()?.widget ??
                         Placeholder(
                           child: Text(
-                            "Feature ${FeatureSettings().associatedFeature().name} unavailable", // FIXME Localize
+                            Localizer.instance.text(
+                              (l) => l.featureUnavailable(
+                                FeatureSettings().associatedFeature().name,
+                              ),
+                            ),
                           ),
                         );
                   },
@@ -286,7 +292,11 @@ class _MainPage extends WatchingWidget {
                 getIt.maybeGet<MemberManagementView>()?.widget ??
                 Placeholder(
                   child: Text(
-                    "Feature ${MemberManagementView().associatedFeature().name} unavailable", // FIXME Localize
+                    Localizer.instance.text(
+                      (l) => l.featureUnavailable(
+                        MemberManagementView().associatedFeature().name,
+                      ),
+                    ),
                   ),
                 ),
           ),
