@@ -8,6 +8,7 @@ import 'package:green3neo/features/feature_view.dart';
 import 'package:green3neo/features/management_mode/member_management_view.dart';
 import 'package:green3neo/injection.dart';
 import 'package:green3neo/components/diagnosis_column.dart';
+import 'package:green3neo/components/diagnosis_log_source.dart';
 import 'package:green3neo/interface/backend_api/api/logging.dart'
     as backend_logging;
 import 'package:green3neo/interface/backend_api/frb_generated.dart'
@@ -157,7 +158,7 @@ void main() async {
 class MainApp extends StatelessWidget {
   const MainApp({super.key});
 
-  static final Future<_DiagnosisPaths> _diagnosisPaths =
+  static final Future<DiagnosisLogSource> _diagnosisSource =
       Future.wait([
         backend_logging.logFilePaths(),
         database_logging.logFilePaths(),
@@ -167,7 +168,7 @@ class MainApp extends StatelessWidget {
         for (final group in groups) {
           filePaths[group.$1] = group.$2;
         }
-        return _DiagnosisPaths(filePaths);
+        return DiagnosisLogSource.watchFiles(filePaths: filePaths);
       });
 
   @override
@@ -214,8 +215,8 @@ class _MainPage extends WatchingWidget {
             .clamp(0.0, _maxDiagnosisDrawerWidth)
             .toDouble(),
         child: SafeArea(
-          child: FutureBuilder<_DiagnosisPaths>(
-            future: MainApp._diagnosisPaths,
+          child: FutureBuilder<DiagnosisLogSource>(
+            future: MainApp._diagnosisSource,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return Center(child: Text('${snapshot.error}'));
@@ -223,17 +224,15 @@ class _MainPage extends WatchingWidget {
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final paths = snapshot.data!;
-              if (paths.filePaths.values.every((files) => files.isEmpty)) {
+              final source = snapshot.data!;
+              if (source.filePaths.values.every((files) => files.isEmpty)) {
                 return Center(
                   child: Text(
                     Localizer.instance.text((l) => l.currentLogFileUnavailable),
                   ),
                 );
               }
-              return DiagnosisColumn(
-                filePaths: paths.filePaths,
-              );
+              return DiagnosisColumn(source: source);
             },
           ),
         ),
@@ -303,10 +302,4 @@ class _MainPage extends WatchingWidget {
       ),
     );
   }
-}
-
-class _DiagnosisPaths {
-  const _DiagnosisPaths(this.filePaths);
-
-  final Map<String, List<String>> filePaths;
 }

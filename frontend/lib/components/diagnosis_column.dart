@@ -1,36 +1,21 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:green3neo/components/diagnosis_log_source.dart';
 import 'package:green3neo/localizer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:watch_it/watch_it.dart';
 
 class DiagnosisColumn extends StatelessWidget {
-  DiagnosisColumn({
-    super.key,
-    required Map<String, List<String>> filePaths,
-    this.contentsStream,
-  }) : filePaths = {
-         for (final group in filePaths.entries)
-           group.key: (group.value.toList()..sort()),
-       };
+  const DiagnosisColumn({super.key, required this.source});
 
-  /// Exact files whose contents are shown in the shared diagnosis list.
-  final Map<String, List<String>> filePaths;
-
-  /// Optional log contents stream, primarily useful for deterministic tests.
-  final Stream<Map<String, String>>? contentsStream;
+  final DiagnosisLogSource source;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       elevation: 8,
       color: Theme.of(context).colorScheme.surface,
-      child: _CombinedLogFilesView(
-        filePaths: filePaths,
-        contentsStream: contentsStream,
-      ),
+      child: _CombinedLogFilesView(source: source),
     );
   }
 }
@@ -40,27 +25,23 @@ class _CombinedLogFilesView extends WatchingWidget {
     null,
   );
 
-  _CombinedLogFilesView({
-    required this.filePaths,
-    required this.contentsStream,
-  });
+  const _CombinedLogFilesView({required this.source});
 
-  final Map<String, List<String>> filePaths;
-  final Stream<Map<String, String>>? contentsStream;
-  final _MultipleFileContentsWatch _fileContentsWatch =
-      _MultipleFileContentsWatch();
+  final DiagnosisLogSource source;
 
   @override
   Widget build(BuildContext context) {
+    final filePaths = {
+      for (final group in source.filePaths.entries)
+        group.key: (group.value.toList()..sort()),
+    };
     final allFilePaths = filePaths.values.expand((paths) => paths).toList();
     final selectedFilePaths =
         watch(_selectedFilePaths).value ?? allFilePaths.toSet();
     final contents =
         watchStream<Stream<Map<String, String>>, Map<String, String>>(
           null,
-          target:
-              contentsStream ??
-              _fileContentsWatch.forPaths(allFilePaths),
+          target: source.contents,
           initialValue: const <String, String>{},
         );
 
@@ -136,64 +117,6 @@ class _CombinedLogFilesView extends WatchingWidget {
         allPaths.every(updated.contains) && updated.every(allPaths.contains);
     _selectedFilePaths.value = allSelected ? null : Set.unmodifiable(updated);
   }
-}
-
-class _MultipleFileContentsWatch {
-  String? _watchKey;
-  Stream<Map<String, String>>? _stream;
-
-  Stream<Map<String, String>> forPaths(List<String> filePaths) {
-    final key = filePaths.join('\u0000');
-    if (_watchKey != key) {
-      _watchKey = key;
-      _stream = _watchFiles(filePaths);
-    }
-    return _stream!;
-  }
-
-  Stream<Map<String, String>> _watchFiles(List<String> filePaths) async* {
-    final directoryPaths = filePaths
-        .map((path) => File(path).parent.path)
-        .toSet()
-        .toList(growable: false);
-    yield await _readFiles(filePaths);
-    await for (final _ in _directoryEvents(directoryPaths)) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      yield await _readFiles(filePaths);
-    }
-  }
-
-  Future<Map<String, String>> _readFiles(List<String> filePaths) async {
-    final contents = await Future.wait(
-      filePaths.map((path) => File(path).readAsString()),
-    );
-    return Map<String, String>.unmodifiable({
-      for (var index = 0; index < filePaths.length; index++)
-        filePaths[index]: contents[index],
-    });
-  }
-
-  Stream<FileSystemEvent> _directoryEvents(List<String> directoryPaths) =>
-      Stream<FileSystemEvent>.multi((controller) {
-        final subscriptions = directoryPaths
-            .map(
-              (path) => Directory(path)
-                  .watch(
-                    events:
-                        FileSystemEvent.modify |
-                        FileSystemEvent.create |
-                        FileSystemEvent.delete,
-                  )
-                  .listen(controller.add, onError: controller.addError),
-            )
-            .toList(growable: false);
-
-        controller.onCancel = () async {
-          await Future.wait(
-            subscriptions.map((subscription) => subscription.cancel()),
-          );
-        };
-      });
 }
 
 class _LogEntryList extends StatelessWidget {
