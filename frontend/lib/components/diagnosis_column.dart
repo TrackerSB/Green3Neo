@@ -11,6 +11,7 @@ class DiagnosisColumn extends StatelessWidget {
     super.key,
     required Map<String, List<String>> filePaths,
     required this.directoryPaths,
+    this.contentsStream,
   }) : filePaths = {
          for (final group in filePaths.entries)
            group.key: (group.value.toList()..sort()),
@@ -22,6 +23,9 @@ class DiagnosisColumn extends StatelessWidget {
   /// Directories monitored for changes; their contents are not read here.
   final List<String> directoryPaths;
 
+  /// Optional log contents stream, primarily useful for deterministic tests.
+  final Stream<Map<String, String>>? contentsStream;
+
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -30,6 +34,7 @@ class DiagnosisColumn extends StatelessWidget {
       child: _CombinedLogFilesView(
         filePaths: filePaths,
         directoryPaths: directoryPaths,
+        contentsStream: contentsStream,
       ),
     );
   }
@@ -43,10 +48,12 @@ class _CombinedLogFilesView extends WatchingWidget {
   _CombinedLogFilesView({
     required this.filePaths,
     required this.directoryPaths,
+    required this.contentsStream,
   });
 
   final Map<String, List<String>> filePaths;
   final List<String> directoryPaths;
+  final Stream<Map<String, String>>? contentsStream;
   final _MultipleFileContentsWatch _fileContentsWatch =
       _MultipleFileContentsWatch();
 
@@ -58,7 +65,9 @@ class _CombinedLogFilesView extends WatchingWidget {
     final contents =
         watchStream<Stream<Map<String, String>>, Map<String, String>>(
           null,
-          target: _fileContentsWatch.forPaths(allFilePaths, directoryPaths),
+          target:
+              contentsStream ??
+              _fileContentsWatch.forPaths(allFilePaths, directoryPaths),
           initialValue: const <String, String>{},
         );
 

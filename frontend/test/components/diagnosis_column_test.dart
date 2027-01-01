@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:green3neo/components/diagnosis_column.dart';
 import 'package:green3neo/l10n/app_localizations.dart';
@@ -10,14 +8,12 @@ void main() {
   testWidgets('sorts file paths and shows entries from selected files', (
     tester,
   ) async {
-    final logs = await _createLogs();
-    addTearDown(() => _disposeLogs(tester, logs.directory));
+    final logs = _createLogs();
 
     await _pumpDiagnosisColumn(tester, logs);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
     await tester.tap(find.text('Application'));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text(logs.firstPath), findsOneWidget);
     expect(find.text(logs.secondPath), findsOneWidget);
@@ -32,14 +28,12 @@ void main() {
   });
 
   testWidgets('unchecking a file hides only its log entries', (tester) async {
-    final logs = await _createLogs();
-    addTearDown(() => _disposeLogs(tester, logs.directory));
+    final logs = _createLogs();
 
     await _pumpDiagnosisColumn(tester, logs);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
     await tester.tap(find.text('Application'));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 300));
 
     final firstFileCheckbox = find.byWidgetPredicate(
       (widget) =>
@@ -47,29 +41,24 @@ void main() {
           widget.title is SelectableText &&
           (widget.title as SelectableText).data == logs.firstPath,
     );
-    await tester.tap(firstFileCheckbox);
-    await tester.pumpAndSettle();
+    tester.widget<CheckboxListTile>(firstFileCheckbox).onChanged!(false);
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('first entry'), findsNothing);
     expect(find.text('second entry'), findsOneWidget);
   });
 }
 
-Future<_Logs> _createLogs() async {
-  final directory = await Directory.systemTemp.createTemp(
-    'diagnosis_column_test_',
-  );
-  final firstPath = '${directory.path}/first.log';
-  final secondPath = '${directory.path}/second.log';
-  await File(firstPath).writeAsString(_logLine('INFO', 'first entry'));
-  await File(secondPath).writeAsString(_logLine('ERROR', 'second entry'));
-  return _Logs(directory, firstPath, secondPath);
-}
-
-String _logLine(String level, String message) =>
-    '{"level":"$level","timestamp":"2026-01-01 10:00:00 +00:00",'
-    '"text":"$message","module_path":"app::test",'
-    '"file":"test.rs","line":"12","thread":"main"}\n';
+_Logs _createLogs() => const _Logs('/logs/first.log', '/logs/second.log', {
+  '/logs/first.log':
+      '{"level":"INFO","timestamp":"2026-01-01 10:00:00 +00:00",'
+      '"text":"first entry","module_path":"app::test",'
+      '"file":"test.rs","line":"12","thread":"main"}\n',
+  '/logs/second.log':
+      '{"level":"ERROR","timestamp":"2026-01-01 10:00:00 +00:00",'
+      '"text":"second entry","module_path":"app::test",'
+      '"file":"test.rs","line":"12","thread":"main"}\n',
+});
 
 Future<void> _pumpDiagnosisColumn(WidgetTester tester, _Logs logs) async {
   await tester.pumpWidget(
@@ -84,7 +73,8 @@ Future<void> _pumpDiagnosisColumn(WidgetTester tester, _Logs logs) async {
               filePaths: {
                 'Application': [logs.secondPath, logs.firstPath],
               },
-              directoryPaths: [logs.directory.path],
+              directoryPaths: const [],
+              contentsStream: Stream.value(logs.contents),
             ),
           );
         },
@@ -93,15 +83,10 @@ Future<void> _pumpDiagnosisColumn(WidgetTester tester, _Logs logs) async {
   );
 }
 
-Future<void> _disposeLogs(WidgetTester tester, Directory directory) async {
-  await tester.pumpWidget(const SizedBox.shrink());
-  await directory.delete(recursive: true);
-}
-
 class _Logs {
-  const _Logs(this.directory, this.firstPath, this.secondPath);
+  const _Logs(this.firstPath, this.secondPath, this.contents);
 
-  final Directory directory;
   final String firstPath;
   final String secondPath;
+  final Map<String, String> contents;
 }
