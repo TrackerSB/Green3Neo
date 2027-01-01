@@ -9,10 +9,6 @@ pub(super) fn init_logging() {
     log::info!("Backend API loaded");
 }
 
-pub fn flush_logs() {
-    LOGGER.flush();
-}
-
 pub fn info(message: String) {
     log::info!("{}", message);
 }
