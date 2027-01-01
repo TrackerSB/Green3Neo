@@ -1,79 +1,88 @@
 import 'dart:async';
 import 'dart:io';
 
+class DiagnosisLogFile {
+  const DiagnosisLogFile({required this.path, required this.contents});
+
+  final String path;
+  final String contents;
+}
+
+class DiagnosisLogSnapshot {
+  const DiagnosisLogSnapshot(this.groups);
+
+  factory DiagnosisLogSnapshot.fromFilePaths(
+    Map<String, List<String>> filePaths,
+  ) => DiagnosisLogSnapshot({
+    for (final group in filePaths.entries)
+      group.key: [
+        for (final path in group.value)
+          DiagnosisLogFile(path: path, contents: ''),
+      ],
+  });
+
+  final Map<String, List<DiagnosisLogFile>> groups;
+}
+
 sealed class DiagnosisLogSource {
-  DiagnosisLogSource();
+  DiagnosisLogSource({required this.initialSnapshot});
 
   factory DiagnosisLogSource.watchFiles({
     required Map<String, List<String>> filePaths,
   }) = _WatchedDiagnosisLogSource;
 
-  factory DiagnosisLogSource.fromStream({
-    required Map<String, List<String>> filePaths,
-    required Stream<Map<String, String>> contents,
-  }) = _StreamDiagnosisLogSource;
+  factory DiagnosisLogSource.fromSnapshot({
+    required DiagnosisLogSnapshot snapshot,
+  }) = _SnapshotDiagnosisLogSource;
 
-  Map<String, List<String>> get filePaths;
-  Stream<Map<String, String>> get contents;
+  final DiagnosisLogSnapshot initialSnapshot;
+  Stream<DiagnosisLogSnapshot> get snapshots;
 }
 
 class _WatchedDiagnosisLogSource extends DiagnosisLogSource {
-  _WatchedDiagnosisLogSource({required this.filePaths});
+  _WatchedDiagnosisLogSource({required Map<String, List<String>> filePaths})
+    : super(initialSnapshot: DiagnosisLogSnapshot.fromFilePaths(filePaths));
 
-  @override
-  final Map<String, List<String>> filePaths;
-
-  final _MultipleFileContentsWatch _fileContentsWatch =
-      _MultipleFileContentsWatch();
-
-  @override
-  Stream<Map<String, String>> get contents => _fileContentsWatch.forPaths(
-    filePaths.values.expand((paths) => paths).toList(),
+  late final Stream<DiagnosisLogSnapshot> _snapshots = _watchFiles(
+    initialSnapshot.groups,
   );
-}
-
-class _StreamDiagnosisLogSource extends DiagnosisLogSource {
-  _StreamDiagnosisLogSource({required this.filePaths, required this.contents});
 
   @override
-  final Map<String, List<String>> filePaths;
+  Stream<DiagnosisLogSnapshot> get snapshots => _snapshots;
 
-  @override
-  final Stream<Map<String, String>> contents;
-}
-
-class _MultipleFileContentsWatch {
-  String? _watchKey;
-  Stream<Map<String, String>>? _stream;
-
-  Stream<Map<String, String>> forPaths(List<String> filePaths) {
-    final key = filePaths.join('\u0000');
-    if (_watchKey != key) {
-      _watchKey = key;
-      _stream = _watchFiles(filePaths);
-    }
-    return _stream!;
-  }
-
-  Stream<Map<String, String>> _watchFiles(List<String> filePaths) async* {
+  Stream<DiagnosisLogSnapshot> _watchFiles(
+    Map<String, List<DiagnosisLogFile>> groups,
+  ) async* {
+    final filePaths = groups.values
+        .expand((files) => files)
+        .map((file) => file.path)
+        .toList();
     final directoryPaths = filePaths
         .map((path) => File(path).parent.path)
         .toSet()
         .toList(growable: false);
-    yield await _readFiles(filePaths);
+
+    yield await _readFiles(groups);
     await for (final _ in _directoryEvents(directoryPaths)) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      yield await _readFiles(filePaths);
+      yield await _readFiles(groups);
     }
   }
 
-  Future<Map<String, String>> _readFiles(List<String> filePaths) async {
+  Future<DiagnosisLogSnapshot> _readFiles(
+    Map<String, List<DiagnosisLogFile>> groups,
+  ) async {
+    final files = groups.values.expand((files) => files).toList();
     final contents = await Future.wait(
-      filePaths.map((path) => File(path).readAsString()),
+      files.map((file) => File(file.path).readAsString()),
     );
-    return Map<String, String>.unmodifiable({
-      for (var index = 0; index < filePaths.length; index++)
-        filePaths[index]: contents[index],
+    var fileIndex = 0;
+    return DiagnosisLogSnapshot({
+      for (final group in groups.entries)
+        group.key: [
+          for (final file in group.value)
+            DiagnosisLogFile(path: file.path, contents: contents[fileIndex++]),
+        ],
     });
   }
 
@@ -98,4 +107,16 @@ class _MultipleFileContentsWatch {
           );
         };
       });
+}
+
+class _SnapshotDiagnosisLogSource extends DiagnosisLogSource {
+  _SnapshotDiagnosisLogSource({required DiagnosisLogSnapshot snapshot})
+    : super(initialSnapshot: snapshot);
+
+  late final Stream<DiagnosisLogSnapshot> _snapshots = Stream.value(
+    initialSnapshot,
+  );
+
+  @override
+  Stream<DiagnosisLogSnapshot> get snapshots => _snapshots;
 }

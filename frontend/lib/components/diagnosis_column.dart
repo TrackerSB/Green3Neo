@@ -31,20 +31,24 @@ class _CombinedLogFilesView extends WatchingWidget {
 
   @override
   Widget build(BuildContext context) {
+    final contents =
+        watchStream<Stream<DiagnosisLogSnapshot>, DiagnosisLogSnapshot>(
+          null,
+          target: source.snapshots,
+          initialValue: source.initialSnapshot,
+        );
+    final snapshot = contents.data ?? source.initialSnapshot;
     final filePaths = {
-      for (final group in source.filePaths.entries)
-        group.key: (group.value.toList()..sort()),
+      for (final group in snapshot.groups.entries)
+        group.key: (group.value.map((file) => file.path).toList()..sort()),
     };
     final allFilePaths = filePaths.values.expand((paths) => paths).toList();
+    final fileContents = {
+      for (final group in snapshot.groups.values)
+        for (final file in group) file.path: file.contents,
+    };
     final selectedFilePaths =
         watch(_selectedFilePaths).value ?? allFilePaths.toSet();
-    final contents =
-        watchStream<Stream<Map<String, String>>, Map<String, String>>(
-          null,
-          target: source.contents,
-          initialValue: const <String, String>{},
-        );
-
     return Column(
       children: [
         for (final group in filePaths.entries.where(
@@ -76,7 +80,7 @@ class _CombinedLogFilesView extends WatchingWidget {
               : (contents.connectionState == ConnectionState.waiting
                     ? const Center(child: CircularProgressIndicator())
                     : _LogEntryList(
-                        fileContents: contents.data ?? const {},
+                        fileContents: fileContents,
                         fileGroups: {
                           for (final group in filePaths.entries)
                             for (final path in group.value) path: group.key,

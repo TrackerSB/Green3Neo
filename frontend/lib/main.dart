@@ -225,7 +225,9 @@ class _MainPage extends WatchingWidget {
                 return const Center(child: CircularProgressIndicator());
               }
               final source = snapshot.data!;
-              if (source.filePaths.values.every((files) => files.isEmpty)) {
+              if (source.initialSnapshot.groups.values.every(
+                (files) => files.isEmpty,
+              )) {
                 return Center(
                   child: Text(
                     Localizer.instance.text((l) => l.currentLogFileUnavailable),

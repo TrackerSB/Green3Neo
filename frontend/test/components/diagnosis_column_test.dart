@@ -53,23 +53,27 @@ void main() {
 const _firstPath = '/logs/first.log';
 const _secondPath = '/logs/second.log';
 
-_Logs _createLogs() => _Logs(
-  DiagnosisLogSource.fromStream(
-    filePaths: {
-      'Application': [_secondPath, _firstPath],
-    },
-    contents: Stream.value(const {
-      _firstPath:
+_Logs _createLogs() =>
+    _Logs(DiagnosisLogSource.fromSnapshot(snapshot: _sampleSnapshot));
+
+const _sampleSnapshot = DiagnosisLogSnapshot({
+  'Application': [
+    DiagnosisLogFile(
+      path: _firstPath,
+      contents:
           '{"level":"INFO","timestamp":"2026-01-01 10:00:00 +00:00",'
           '"text":"first entry","module_path":"app::test",'
           '"file":"test.rs","line":"12","thread":"main"}\n',
-      _secondPath:
+    ),
+    DiagnosisLogFile(
+      path: _secondPath,
+      contents:
           '{"level":"ERROR","timestamp":"2026-01-01 10:00:00 +00:00",'
           '"text":"second entry","module_path":"app::test",'
           '"file":"test.rs","line":"12","thread":"main"}\n',
-    }),
-  ),
-);
+    ),
+  ],
+});
 
 Future<void> _pumpDiagnosisColumn(
   WidgetTester tester,
