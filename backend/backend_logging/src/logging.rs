@@ -76,3 +76,48 @@ pub fn create_logger(
 
     logger_config_result.unwrap()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        fs,
+        path::PathBuf,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    #[test]
+    fn existing_log_paths_lists_the_active_log_file() {
+        let unique_id = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock should be after the Unix epoch")
+            .as_nanos();
+        let log_directory = std::env::temp_dir().join(format!(
+            "backend_logging_test_{}_{}",
+            std::process::id(),
+            unique_id
+        ));
+        fs::create_dir_all(&log_directory).expect("temporary log directory should be created");
+
+        let logger = Logger::try_with_str("info")
+            .expect("logger should be created")
+            .log_to_file(
+                FileSpec::default()
+                    .directory(&log_directory)
+                    .suppress_timestamp()
+                    .basename("test"),
+            )
+            .start()
+            .expect("file logger should start");
+
+        log::info!("test log entry");
+        logger.flush();
+
+        let paths = existing_log_paths(&logger);
+        assert_eq!(paths.len(), 1);
+        assert_eq!(PathBuf::from(&paths[0]), log_directory.join("test_rCURRENT.log"));
+
+        logger.shutdown();
+        fs::remove_dir_all(log_directory).expect("temporary log directory should be removed");
+    }
+}
