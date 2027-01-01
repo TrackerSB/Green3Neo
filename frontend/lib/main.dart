@@ -1,5 +1,3 @@
-// ignore_for_file: invalid_use_of_internal_member
-
 import 'dart:async';
 import 'dart:io';
 
@@ -14,8 +12,11 @@ import 'package:green3neo/interface/backend_api/api/logging.dart'
     as backend_logging;
 import 'package:green3neo/interface/backend_api/frb_generated.dart'
     as backend_api;
+import 'package:green3neo/interface/database_api/api/logging.dart'
+    as database_logging;
 import 'package:green3neo/interface/database_api/frb_generated.dart'
     as database_api;
+import 'package:green3neo/interface/sepa_api/api/logging.dart' as sepa_logging;
 import 'package:green3neo/interface/sepa_api/frb_generated.dart' as sepa_api;
 import 'package:green3neo/l10n/app_localizations.dart';
 import 'package:green3neo/localizer.dart';
@@ -159,8 +160,8 @@ class MainApp extends StatelessWidget {
   static final Future<_DiagnosisPaths> _diagnosisPaths =
       Future.wait([
         backend_logging.logFilePaths(),
-        database_api.RustLib.instance.api.crateApiLoggingLogFilePaths(),
-        sepa_api.RustLib.instance.api.crateApiLoggingLogFilePaths(),
+        database_logging.logFilePaths(),
+        sepa_logging.logFilePaths(),
       ]).then((groups) {
         final filePaths = <String, List<String>>{};
         for (final group in groups) {
