@@ -115,7 +115,7 @@ mod tests {
 
         let paths = existing_log_paths(&logger);
         assert_eq!(paths.len(), 1);
-        assert_eq!(PathBuf::from(&paths[0]), log_directory.join("test_rCURRENT.log"));
+        assert_eq!(PathBuf::from(&paths[0]), log_directory.join("test.log"));
 
         logger.shutdown();
         fs::remove_dir_all(log_directory).expect("temporary log directory should be removed");
